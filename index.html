@@ -44,13 +44,13 @@
   :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
   [hidden] { display: none !important; }
 
-  /* ---------- APP SHELL (zero-scroll cockpit on desktop >= 600px tall) ---------- */
+  /* ---------- APP SHELL (zero-scroll cockpit on desktop >= 520px tall) ---------- */
   .app-shell {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
   }
-  @media (min-width: 1024px) and (min-height: 600px) {
+  @media (min-width: 1024px) and (min-height: 520px) {
     body[data-phase="idle"] .app-shell,
     body[data-phase="running"] .app-shell {
       height: 100vh;
@@ -58,21 +58,22 @@
     }
   }
 
-  /* ---------- TOP NAVBAR (58px precision operations strip) ---------- */
+  /* ---------- TOP NAVBAR (54px precision operations strip) ---------- */
   header.topbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 12px;
-    padding: 7px 16px;
-    min-height: 58px;
+    padding: 6px 16px;
+    min-height: 54px;
     background: var(--surface-3);
     border-bottom: 1px solid var(--line);
     position: relative;
     z-index: 20;
+    flex: none;
   }
-  @media (min-width: 1120px) {
-    header.topbar { flex-wrap: nowrap; height: 58px; padding: 0 16px; }
+  @media (min-width: 1024px) {
+    header.topbar { flex-wrap: nowrap; height: 54px; padding: 0 16px; }
   }
   .brand {
     display: flex;
@@ -162,7 +163,7 @@
     align-items: center;
     gap: 8px 10px;
   }
-  @media (min-width: 1120px) {
+  @media (min-width: 1024px) {
     .topbar-right { flex-wrap: nowrap; flex: none; }
   }
   @media (max-width: 600px) {
@@ -283,19 +284,20 @@
   /* Hidden legacy scorebar comps container (kept for engine DOM sync) */
   .sr-score-sync { display: none; }
 
-  /* ---------- NEXT-ACTION IMPERATIVE STRIP (fixed 42px on desktop, zero layout shift) ---------- */
+  /* ---------- NEXT-ACTION IMPERATIVE STRIP (fixed 38px on desktop, zero layout shift) ---------- */
   .next-strip {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px 12px;
-    padding: 6px 16px;
+    padding: 5px 16px;
     background: var(--surface);
     border-bottom: 1px solid var(--line);
-    min-height: 42px;
+    min-height: 38px;
+    flex: none;
   }
   @media (min-width: 1024px) {
-    .next-strip { flex-wrap: nowrap; height: 42px; overflow: hidden; }
+    .next-strip { flex-wrap: nowrap; height: 38px; overflow: hidden; }
   }
   .next-badge {
     padding: 3px 8px;
@@ -345,9 +347,12 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 374px;
+    grid-template-columns: minmax(0, 1fr) 360px;
     gap: 12px;
-    padding: 12px 18px;
+    padding: 10px 16px;
+  }
+  @media (max-width: 1140px) and (min-width: 1024px) {
+    main.cockpit { grid-template-columns: minmax(0, 1fr) 326px; gap: 10px; padding: 8px 12px; }
   }
   @media (max-width: 1023px) {
     main.cockpit {
@@ -401,31 +406,30 @@
   }
   .board-head b { color: var(--ink); }
 
-  /* 4x2 Fixed-Anatomy Split-Flap Service Grid */
+  /* 4x2 Fixed-Anatomy Split-Flap Service Grid (bounded height — NEVER stretches into giant empty boxes) */
   .svc-grid {
-    flex: 1;
-    min-height: 0;
+    flex: 0 0 auto;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: minmax(150px, 1fr);
+    grid-auto-rows: clamp(148px, 24vh, 174px);
     gap: 8px;
   }
-  @media (max-width: 1200px) {
-    .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 1023px) {
+    .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 152px; }
   }
   @media (max-width: 560px) {
-    .svc-grid { grid-template-columns: minmax(0, 1fr); }
+    .svc-grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 150px; }
   }
 
   .svc-card {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 9px 10px;
+    padding: 8px 10px;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
+    gap: 5px;
     position: relative;
     cursor: pointer;
     transition: border-color 140ms ease, transform 100ms ease, background-color 140ms ease;
@@ -615,46 +619,51 @@
     color: #3fd1a1;
   }
 
-  /* Compact Topology Mini-Map (SVG) */
+  /* Topology Map (SVG) — flex-grows into remaining space so it stays large and legible */
   .dag-strip {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 5px 10px;
+    padding: 8px 12px;
     display: flex;
     align-items: center;
     gap: 12px;
-    flex: none;
+    flex: 1 1 124px;
+    min-height: 112px;
+    max-height: 210px;
   }
   .dag-strip-label {
-    font: 700 11px/1.2 var(--mono);
+    font: 700 11px/1.3 var(--mono);
     text-transform: uppercase;
     letter-spacing: 0.07em;
     color: var(--muted);
     flex: none;
-    max-width: 112px;
+    max-width: 110px;
   }
-  .dag-strip-label b { display: block; color: var(--ink); margin-top: 2px; }
-  .graph-wrap { flex: 1; min-width: 0; overflow-x: auto; }
-  svg.graph-svg { display: block; width: 100%; height: 68px; min-width: 560px; }
-  .edge { fill: none; stroke: #4b5563; stroke-width: 1.8; }
-  .edge.active { stroke: var(--green); stroke-width: 2.2; }
-  .edge.blocked-edge { stroke: var(--verm); stroke-dasharray: 4 3; stroke-width: 2; }
+  .dag-strip-label b { display: block; color: var(--ink); margin-top: 3px; }
+  .graph-wrap { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; overflow-x: auto; overflow-y: hidden; }
+  svg.graph-svg { display: block; width: 100%; height: 100%; min-height: 86px; max-height: 185px; min-width: 520px; }
+  .edge { fill: none; stroke: #5a6577; stroke-width: 2; }
+  .edge.active { stroke: var(--green); stroke-width: 2.5; }
+  .edge.blocked-edge { stroke: var(--verm); stroke-dasharray: 5 3; stroke-width: 2.2; }
   .mnode { cursor: pointer; }
-  .mnode rect { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 1.5; rx: 2; }
+  .mnode rect { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 1.8; rx: 3; }
   .mnode.down rect { stroke: var(--verm); }
   .mnode.unverified rect { stroke: var(--yellow); stroke-dasharray: 4 2; }
-  .mnode.smoke-failed rect { stroke: var(--red); stroke-width: 2.4; }
+  .mnode.smoke-failed rect { stroke: var(--red); stroke-width: 2.6; }
   .mnode.verified rect { fill: var(--green-bg); stroke: var(--green); }
-  .mnode text { fill: var(--ink); font: 700 11px var(--mono); pointer-events: none; }
+  .mnode text { fill: var(--ink); font: 700 13px var(--mono); pointer-events: none; }
 
-  /* ---------- RIGHT COLUMN: RESERVED DECISION & INJECT RAIL (374px) ---------- */
+  /* ---------- RIGHT COLUMN: RESERVED DECISION & INJECT RAIL ---------- */
   .rail-col {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
     min-height: 0;
+  }
+  @media (max-height: 519px), (max-width: 1023px) {
+    .rail-panel { max-height: 440px; }
   }
 
   .rail-panel {
@@ -2768,7 +2777,7 @@ function renderGraph() {
         : status === "smoke-failed" ? "danger"
         : (status === "unverified" || (status === "down" && !isBlocked)) ? "primary" : "";
       const actText = isBlocked
-        ? (missing.length === 1 ? "Needs " + nameOf(missing[0]) : "Locked · " + missing.length + " deps missing")
+        ? (missing.length === 1 ? "Needs " + nameOf(missing[0]) : "Locked · " + missing.length + " deps")
         : cardAction(s, status);
 
       const card = document.createElement("button");
@@ -2803,9 +2812,9 @@ function renderGraph() {
     });
   }
 
-  /* 2. Render Compact 6-Stage SVG Topology Mini-Map */
+  /* 2. Render Enlarged 6-Stage SVG Topology Map */
   const svg = document.getElementById("graphSvg");
-  const W = 94, H = 22, GX = 24, GY = 6, PAD = 4;
+  const W = 108, H = 30, GX = 28, GY = 10, PAD = 6;
   const pos = id => {
     const [c, r] = SERVICE_LAYOUT[id];
     return { x: PAD + c * (W + GX), y: PAD + r * (H + GY), w: W, h: H };
@@ -2813,20 +2822,21 @@ function renderGraph() {
   const cols = Math.max(...Object.values(SERVICE_LAYOUT).map(p => p[0])) + 1;
   const rows = Math.max(...Object.values(SERVICE_LAYOUT).map(p => p[1])) + 1;
   svg.setAttribute("viewBox", "0 0 " + (PAD * 2 + cols * W + (cols - 1) * GX) + " " + (PAD * 2 + rows * H + (rows - 1) * GY));
+  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
   svg.replaceChildren();
 
   const defs = el("defs");
   const marker = el("marker", { id: "arrow", viewBox: "0 0 10 10", refX: "9", refY: "5",
-    markerWidth: "6", markerHeight: "6", orient: "auto-start-reverse" });
-  marker.appendChild(el("path", { d: "M0,0 L10,5 L0,10 z", fill: "#8fa1b8" }));
+    markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
+  marker.appendChild(el("path", { d: "M0,0 L10,5 L0,10 z", fill: "#9ca3af" }));
   defs.appendChild(marker);
   svg.appendChild(defs);
 
   SERVICES.forEach(target => {
     target.deps.forEach((depId, i) => {
       const a = pos(depId), b = pos(target.id);
-      const x1 = a.x + a.w, y1 = a.y + a.h / 2 + spread(i, target.deps.length) * 0.25;
-      const x2 = b.x, y2 = b.y + b.h / 2 + spread(i, target.deps.length) * 0.25;
+      const x1 = a.x + a.w, y1 = a.y + a.h / 2 + spread(i, target.deps.length) * 0.3;
+      const x2 = b.x, y2 = b.y + b.h / 2 + spread(i, target.deps.length) * 0.3;
       const midX = (x1 + x2) / 2;
       const depOk = ENGINE.serviceStatus[depId] === "verified";
       const depFail = ENGINE.serviceStatus[depId] === "smoke-failed";
@@ -2844,7 +2854,7 @@ function renderGraph() {
     const g = el("g", { class: "mnode " + status, role: "button", tabindex: "-1", "data-map-svc": s.id });
     g.appendChild(el("rect", { x: p.x, y: p.y, width: p.w, height: p.h }));
     const shortName = s.name.replace(" Service", "").replace(" / Static", "").replace(" / KV", "").replace(" Frontend", "").replace(" Server", "");
-    g.appendChild(el("text", { x: p.x + 6, y: p.y + 15 }, shortName));
+    g.appendChild(el("text", { x: p.x + 8, y: p.y + 20 }, shortName));
     g.addEventListener("click", () => clickService(s.id));
     svg.appendChild(g);
   });
