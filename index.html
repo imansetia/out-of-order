@@ -51,7 +51,15 @@
     white-space: nowrap;
   }
   .clock {
-    display: flex; align-items: center; gap: 14px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px;
+  }
+  @media (max-width: 480px) {
+    header { padding: 10px 12px; gap: 10px 14px; }
+    header h1 { font-size: 19px; }
+    .clock { width: 100%; }
+    .clock .value { min-width: 118px; font-size: 26px; padding: 6px 10px; }
+    button.start { padding: 10px 14px; font-size: 14px; }
+    main { padding: 10px 12px 20px; }
   }
   .clock .value {
     font: 600 34px/1 var(--mono);
@@ -75,14 +83,19 @@
     cursor: pointer;
   }
   button.start:hover:not(:disabled) { filter: brightness(1.12); }
+  button.start.nudge { animation: nudge 0.9s ease-in-out 2; }
+  @keyframes nudge { 50% { transform: scale(1.12); box-shadow: 0 0 0 6px rgba(239, 83, 80, 0.35); } }
   button.start:disabled { background: var(--line); color: var(--muted); cursor: default; }
+  /* One column: the graph needs the full page width so its text never scales
+     below 1:1 (cards are 18px/14px in SVG units). Found while fixing H2/H4. */
   main {
     display: grid;
-    grid-template-columns: 2fr 1fr;
-    grid-template-areas: "scenario scenario" "results results" "injects injects" "graph snapshots" "log snapshots";
-    gap: 16px;
-    padding: 16px 24px 24px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "scenario" "graph" "snapshots" "log" "injects" "results";
+    gap: 14px 16px;
+    padding: 14px 24px 24px;
   }
+  section[hidden] { display: none; }
   section {
     background: var(--panel);
     border: 1px solid var(--line);
@@ -97,23 +110,31 @@
     letter-spacing: 0.8px;
     color: var(--muted);
   }
-  .scenario { grid-area: scenario; }
+  .scenario { grid-area: scenario; display: grid; grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: 10px 28px; align-items: start; }
   .injects { grid-area: injects; }
   .results { grid-area: results; }
+  .scenario .brief { min-width: 0; }
+  .scenario .lede { margin: 0; color: var(--text); font-size: 15px; }
+  .scenario .more { margin-top: 6px; color: var(--muted); font-size: 13px; }
+  .scenario .more summary { cursor: pointer; color: var(--info); }
+  .scenario .more p { margin: 8px 0 0; }
+  .scenario .more .facts { margin-top: 8px; }
+  .scenario .hypothesis { margin-bottom: 0; }
+  @media (max-width: 900px) { .scenario { grid-template-columns: minmax(0, 1fr); } }
   button.start.finish { background: var(--panel-2); color: var(--text); border: 1px solid var(--intact); }
   button.start.finish:disabled { border-color: var(--line); }
   button.start.finish:not(:disabled) { background: var(--intact); color: #06130b; border-color: var(--intact); }
   button.start.replay { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
   button.start.replay[hidden] { display: none; }
   .replay-row { margin-top: 16px; }
-  .howto { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; color: var(--muted); }
-  .howto b { color: var(--text); font-weight: 600; }
-  .howto span.num { display: inline-block; min-width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line); color: var(--info); font: 700 12px var(--mono); margin-right: 6px; }
   .scorebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 24px; border-bottom: 1px solid var(--line); background: #0d1319; }
   .stotal { display: flex; align-items: baseline; gap: 8px; margin-right: 8px; }
   .stotal span:first-child { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
   .stotal b { font: 700 28px/1 var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
   .stotal .max { color: var(--muted); font: 12px var(--mono); }
+  /* Live: one number. The component rows appear on the result screen. */
+  body[data-phase="running"] .comp, body[data-phase="idle"] .comp { display: none; }
+  body[data-phase="idle"] .stotal b { color: var(--muted); }
   .comp { display: grid; grid-template-columns: auto auto; gap: 0 10px; min-width: 190px; }
   .comp > span:first-child { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
   .comp b.pts { font: 600 14px var(--mono); text-align: right; }
@@ -124,7 +145,9 @@
   .fstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px 24px; flex: 1; min-width: 300px; }
   .fstats div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; border-bottom: 1px solid var(--line); padding: 4px 0; }
   .fstats span { color: var(--muted); }
-  .frow { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .fnext { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin: 4px 0 10px; }
+  .fcost { font-size: 16px; font-weight: 600; max-width: 90ch; }
+  .frow { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 1.4fr) auto; gap: 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
   .frow .fwhy { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
   .frow .fmid { color: var(--muted); text-align: right; }
   .frow.sum { border-top: 2px solid var(--line); font-size: 16px; }
@@ -148,13 +171,10 @@
   .debrief .gap-rem { color: var(--intact); }
   .ai-text { white-space: pre-wrap; font-size: 13px; border-left: 3px solid var(--info); padding: 8px 12px; margin-top: 8px; background: var(--panel-2); border-radius: 0 8px 8px 0; }
   button.snap-btn.export { margin-top: 0; padding: 8px 14px; font-size: 13px; border-color: var(--intact); color: var(--intact); }
-  /* Below 1360px the graph cannot stay legible in a two-column grid, so panels stack. */
-  @media (max-width: 1360px) {
-    main { grid-template-columns: 1fr; grid-template-areas: "scenario" "results" "injects" "graph" "snapshots" "log"; }
-    .snapshot { display: inline-block; vertical-align: top; width: calc(50% - 6px); margin-right: 8px; }
-  }
-  @media (max-width: 760px) { .snapshot { width: 100%; margin-right: 0; } }
-  .hypothesis { margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); font-size: 13px; }
+  /* Snapshot cards fill the row: two columns at 1280px, never a half-empty row. */
+  #snapshotList { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+  @media (max-width: 760px) { #snapshotList { grid-template-columns: minmax(0, 1fr); } }
+  .hypothesis { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); font-size: 13px; }
   .hypothesis .hrow { display: flex; flex-wrap: wrap; gap: 8px 24px; }
   .hypothesis label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; }
   .hypothesis select { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font: 600 13px system-ui, sans-serif; }
@@ -163,6 +183,8 @@
   .fnote { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
   @media (max-width: 1000px) { main { grid-template-areas: "scenario" "results" "injects" "graph" "snapshots" "log"; } }
   .injects .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+  .inject .choice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
   .inject { border: 1px solid var(--poison); border-radius: 8px; padding: 10px 12px; background: var(--poison-bg); font-size: 13px; }
   .inject.empty { border-style: dashed; border-color: var(--line); background: none; color: var(--muted); }
   .inject-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
@@ -181,27 +203,32 @@
 
   /* graph */
   .graph-wrap { overflow-x: auto; }
-  svg.graph-svg { display: block; width: 100%; min-width: 900px; height: auto; }
+  svg.graph-svg { display: block; width: 100%; height: auto; }
+  /* Below the graph's own width the page scrolls sideways instead of shrinking card text. */
+  @media (max-width: 1240px) { svg.graph-svg { min-width: 1236px; } }
   .edge { fill: none; stroke: #5b6a7e; stroke-width: 1.6; }
   .card rect {
     fill: var(--panel-2); stroke: var(--down); stroke-width: 1.4; rx: 8;
   }
-  .card .name { fill: var(--text); font: 600 14px system-ui, sans-serif; }
-  .card .sub { fill: var(--muted); font: 10px system-ui, sans-serif; }
-  .card .status { fill: var(--down); font: 700 11px system-ui, sans-serif; letter-spacing: 0.4px; }
-  .card .crit { fill: var(--corrupt); font: 700 10px system-ui, sans-serif; letter-spacing: 0.4px; }
+  .card .name { fill: var(--text); font: 700 18px system-ui, sans-serif; }
+  .card .status { fill: var(--down); font: 700 14px system-ui, sans-serif; letter-spacing: 0.2px; }
+  .card .crit { fill: var(--corrupt); font: 700 14px system-ui, sans-serif; letter-spacing: 0.4px; }
+  .card .act-bg { fill: var(--panel); stroke: var(--line); }
+  .card .act { fill: var(--text); font: 600 14px system-ui, sans-serif; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; color: var(--muted); font-size: 12px; }
   .legend .arrow { color: #8fa1b8; }
   .card { cursor: pointer; }
-  .card:focus { outline: none; }
+  /* Visible focus ring instead of the removed outline (M6/B5). */
+  .card:focus rect { stroke: var(--info); stroke-width: 3.2; }
+  .card:focus .act-bg { stroke: var(--info); }
   .card.unverified rect { stroke: var(--corrupt); }
   .card.unverified .status { fill: var(--corrupt); }
   .card.smoke-failed rect { stroke: var(--down); stroke-width: 2.4; }
   .card.smoke-failed .status { fill: var(--down); }
   .card.verified { cursor: default; }
+  .card.verified .act { fill: var(--muted); }
   .card.verified rect { stroke: var(--intact); }
   .card.verified .status { fill: var(--intact); }
-  .card .hint { fill: var(--muted); font: 9.5px system-ui, sans-serif; }
   g.card:not(.down):not(.verified):hover rect { stroke-width: 2.4; }
   .card.blocked rect { stroke: var(--corrupt); stroke-width: 2.4; stroke-dasharray: 6 3; }
   .graph-msg { min-height: 20px; margin-top: 10px; font-size: 13px; font-weight: 600; }
@@ -218,15 +245,20 @@
     border: 1px solid var(--line);
     border-radius: 8px;
     padding: 10px 12px;
-    margin-bottom: 10px;
     background: var(--panel-2);
+    display: flex; flex-direction: column; gap: 2px;
   }
+  .snapshot .field.evidence { margin-top: auto; }
+  .snapshot .snap-btn { margin-top: 8px; align-self: flex-start; }
   .snapshot .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .snapshot .when { font: 600 14px var(--mono); }
   .snapshot .field { margin-top: 6px; font-size: 13px; }
-  .snapshot .field span { color: var(--muted); display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; }
+  .snapshot .field span { color: var(--muted); display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; }
   .snapshot.evidence { color: var(--text); }
-  .snapshot .loss { color: var(--corrupt); }
+  /* The trade-off number is the largest thing on the card (M5). */
+  .snapshot .field span.loss {
+    color: var(--corrupt); font: 700 24px/1.2 var(--mono); text-transform: none; letter-spacing: 0; margin-top: 2px;
+  }
   .snapshot.selected { border-color: var(--intact); box-shadow: 0 0 0 1px var(--intact); }
   .snapshot.unusable { opacity: 0.75; }
   .pill.unverified { background: rgba(74, 163, 232, 0.14); color: var(--info); }
@@ -243,13 +275,18 @@
   /* log */
   .log-entries {
     font: 12.5px/1.5 var(--mono);
-    max-height: 220px; overflow-y: auto;
+    max-height: 170px; overflow-y: auto;
     background: #0d1218;
     border: 1px solid var(--line);
     border-radius: 8px;
     padding: 6px 0;
   }
-  .log-entry { display: grid; grid-template-columns: 64px 62px 54px 1fr; gap: 10px; padding: 3px 12px; }
+  /* Type and actor columns take their full width: no more overprinting (M3). */
+  .log-entry { display: grid; grid-template-columns: 64px max-content max-content minmax(0, 1fr); gap: 10px; padding: 3px 12px; }
+  @media (max-width: 760px) {
+    .log-entry { grid-template-columns: 64px max-content minmax(0, 1fr); }
+    .log-entry .detail { grid-column: 1 / -1; }
+  }
   .log-entry:nth-child(odd) { background: rgba(255,255,255,0.02); }
   .log-entry .t { color: var(--info); }
   .log-entry .type { color: var(--muted); }
@@ -257,6 +294,10 @@
   .log-entry.system .actor { color: var(--info); }
   .log-entry .detail { color: var(--text); word-break: break-word; }
   .log-foot { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.ai-enable{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+.ai-note{font-size:12px;color:var(--muted,#8fa1b8)}
+.ai-box{border:1px solid var(--ok,#3fae6a);border-radius:10px;padding:10px 14px;margin:8px 0 14px}
+.ai-box .ai-head{font-size:12px;font-weight:700;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -272,7 +313,6 @@
       <div class="value" id="clock">10:00</div>
     </div>
     <button class="start" id="startBtn">Start drill</button>
-    <button class="start replay" id="replayBtn" hidden title="Reloads the page and starts a clean drill">Play again</button>
     <button class="start finish" id="finishBtn" disabled title="Enabled once all critical services are verified">Finish drill</button>
   </div>
   <div class="dir-badge" id="directorBadge"></div>
@@ -281,23 +321,28 @@
 
 <div class="scorebar">
   <div class="stotal"><span id="scoreNote">live score, computed from the event log</span><b id="scoreTotal">000</b><span class="max">/ 1000</span></div>
-  <div class="comp" id="comp-timePts"><span>Time to critical</span><b class="pts"></b><span class="why"></span></div>
-  <div class="comp" id="comp-dataPts"><span>Data lost</span><b class="pts"></b><span class="why"></span></div>
-  <div class="comp" id="comp-mistakePts"><span>Order mistakes</span><b class="pts"></b><span class="why"></span></div>
-  <div class="comp" id="comp-verifyPts"><span>Verification</span><b class="pts"></b><span class="why"></span></div>
-  <div class="comp" id="comp-gapPts"><span>Gaps found</span><b class="pts"></b><span class="why"></span></div>
+  <div class="comp" id="comp-timePts"><span>Time to live</span><b class="pts"></b><span class="why"></span></div>
+  <div class="comp" id="comp-dataPts"><span>Backup choice</span><b class="pts"></b><span class="why"></span></div>
+  <div class="comp" id="comp-mistakePts"><span>Restore order</span><b class="pts"></b><span class="why"></span></div>
+  <div class="comp" id="comp-verifyPts"><span>Proven working</span><b class="pts"></b><span class="why"></span></div>
 </div>
 
 <main>
   <section class="scenario">
-    <div id="scenario"></div>
-    <div class="howto">
-      <span><span class="num">1</span><b>Start drill</b></span>
-      <span><span class="num">2</span><b>Click a service to restore it</b> — order matters, a blocked attempt wastes 30s</span>
-      <span><span class="num">3</span><b>Select a backup snapshot</b> — nothing restores without one</span>
-      <span><span class="num">4</span><b>Smoke-test each restored service</b> — click its amber UNVERIFIED card (5s); only green ● VERIFIED counts as recovered</span>
-      <span><span class="num">5</span><b>Finish</b> once all CRITICAL services are verified</span>
-      <span><span class="num">6</span><b>Download the gap checklist</b></span>
+    <div class="brief">
+      <p class="headline" id="scenarioHead"></p>
+      <p class="lede">Halden Freight runs one online freight store. Its production host is encrypted: every customer-facing service is out of order. The host is isolated and credentials are rotated. Choose a backup, bring the services back in dependency order, and smoke-test each one before you trust it.</p>
+      <details class="more"><summary>Scenario brief &amp; facts</summary>
+        <p id="scenarioSummary"></p>
+        <div class="facts" id="scenario"></div>
+      </details>
+    </div>
+    <div class="hypothesis" id="hypothesisPanel">
+      <div class="hrow">
+        <label>Snapshot you believe is clean<select id="hypSnapshot"></select></label>
+        <label>Data loss you accept<select id="hypCap"></select></label>
+      </div>
+      <div class="hnote">Your opening hypothesis, locked when you press Start. It never changes the score; the debrief compares it with what happened.</div>
     </div>
   </section>
 
@@ -305,46 +350,43 @@
     <h2>Drill result</h2>
     <div class="fhead"><div><div class="flabel">Final score</div><div class="ftotal" id="finalTotal"></div></div>
       <div class="fstats" id="finalStats"></div></div>
-    <div id="finalBreakdown"></div>
-    <h3>Verdict per service <span class="legend-inline">VERIFIED smoke test passed, no surcharge · DEGRADED verified with an inject surcharge paid, or non-critical that is down / restored but never verified · FAILED critical service down, unverified or smoke-failed at the end</span></h3>
-    <table class="verdicts"><tbody id="verdictBody"></tbody></table>
-    <div class="debrief-head"><h3>Debrief <span class="dsrc" id="debriefSource">Debrief: template from event log</span></h3>
+    <div class="fnext"><div><div class="flabel">Costliest decision</div><div class="fcost" id="finalCost"></div></div>
       <button class="snap-btn export" id="exportBtn">Download gap checklist (.md)</button></div>
+    <div id="finalBreakdown"></div>
+    <h3>Verdict per service <span class="legend-inline">VERIFIED smoke test passed · DEGRADED non-critical and down, untested or broken when the drill ended · FAILED critical service down, untested or broken-failed at the end</span></h3>
+    <table class="verdicts"><tbody id="verdictBody"></tbody></table>
+    <div class="debrief-head"><h3>Debrief <span class="dsrc" id="debriefSource">Debrief: template from event log</span></h3></div>
+    <div class="ai-enable">
+      <button class="snap-btn export" id="aiEnableBtn" hidden>Enable on-device AI debrief</button>
+      <span class="ai-note" id="aiStatus"></span>
+      <button class="snap-btn" id="aiSkipBtn" hidden>Skip, keep the template</button>
+    </div>
+    <div class="ai-box" id="aiDebriefBox" hidden></div>
     <div id="debriefBody"></div>
     <div class="replay-row"><button class="snap-btn export" id="replayBtn2">Play again (starts a clean drill)</button></div>
     <p class="fnote">This is a simulated exercise, not a measure of real backup readiness. The score is calculated by the game engine from this drill's event log.</p>
   </section>
 
-  <section class="injects">
-    <h2>Injects · each one traces to a player decision or a planted gap</h2>
-    <div class="row" id="injectStrip"></div>
-  </section>
-
   <section class="graph">
-    <h2>Service dependency graph · restore in arrow order (tail must be up before head)</h2>
+    <h2>Service dependency graph</h2>
     <div class="graph-wrap">
-      <svg class="graph-svg" id="graphSvg" role="img" aria-label="Service dependency graph"></svg>
+      <svg class="graph-svg" id="graphSvg" role="group" aria-label="Service dependency graph. Each card is a button."></svg>
     </div>
     <div class="legend">
       <span class="arrow">A ─▶ B means B depends on A</span>
-      <span class="pill down">DOWN</span>
-      <span class="pill crit" style="background:var(--corrupt-bg)">CRITICAL</span>
-      <span class="pill crit">RESTORED · UNVERIFIED = click to smoke-test</span>
+      <span class="pill down">OUT OF ORDER</span>
+      <span class="pill crit">CRITICAL</span>
+      <span class="pill unverified">STARTED · NOT TESTED</span>
+      <span class="pill intact">BACK IN SERVICE</span>
       <span id="downCount"></span>
-      <span class="arrow">Click DOWN to restore · click UNVERIFIED to smoke-test (5s) · a blocked attempt wastes 30s</span>
+      <span class="arrow">Click a card to Restore, then Test (5s) · a restore blocked by a missing dependency wastes 30s</span>
     </div>
-    <div class="graph-msg" id="graphMsg" aria-live="polite">Press Start drill, then click a service card to restore it. Restore order matters. A restored service stays UNVERIFIED until you click it again to smoke-test.</div>
+    <div class="graph-msg" id="graphMsg" aria-live="polite">Press Start drill, then click a service card to restore it. Restore order matters. A started service is not trusted until you test it.</div>
   </section>
 
   <section class="snapshots">
     <h2>Backup snapshots · pick one as the restore source</h2>
-    <div class="hypothesis" id="hypothesisPanel">
-      <div class="hrow">
-        <label>Snapshot you believe is clean<select id="hypSnapshot"></select></label>
-        <label>Data loss you accept<select id="hypCap"></select></label>
-      </div>
-      <div class="hnote">Your opening hypothesis. It is written to the log when you press Start and locked for the run. It never changes the score; the debrief compares it with what actually happened.</div>
-    </div>
+    <div class="graph-msg" id="snapHint">The backup agent was compromised during part of the four nights: a snapshot from that window carries an encoder, whichever date it has. Verify before you trust a date.</div>
     <div id="snapshotList"></div>
     <div class="graph-msg" id="snapMsg" aria-live="polite">Verification of a snapshot that fails its checksum costs 20s. Switching is only possible before the first service is restored.</div>
   </section>
@@ -354,10 +396,21 @@
     <div class="log-entries" id="logEntries"></div>
     <div class="log-foot">Each line is a permanent event (sim time, type, actor, detail). Scoring and the debrief are built from this log.</div>
   </section>
+
+  <section class="injects" id="injectPanel" hidden>
+    <h2>Injects · each one traces to a player decision or a planted gap</h2>
+    <div class="row" id="injectStrip"></div>
+  </section>
 </main>
 
 <script>
 "use strict";
+
+/* Escape untrusted text before it goes into innerHTML (the URL seed is
+   player-controlled). Everything else is built with textContent. */
+function esc(t) {
+  return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
 
 /* ==========================================================================
    TASK 1 — Scenario data (design.md "Model data inti").
@@ -376,9 +429,13 @@ const SCENARIO = {
     "At 09:41 UTC the on-call engineer found a ransom note on prod-halden-01. " +
     "214 volumes were encrypted and every customer-facing service is down. " +
     "Nightly backup snapshots from the last four nights are available off-site. " +
+    "The host is already isolated from the network and all credentials were rotated before the restore began. " +
+    "The backup agent on the backup host was compromised during part of the four nights, so some snapshots from that window " +
+    "carry an encoder routine: not necessarily the newest, and not necessarily only one date. " +
     "Decide which snapshot to restore from and bring the services back in dependency order.",
   facts: [
     { label: "Systems affected", value: "1 production host, 214 encrypted volumes" },
+    { label: "Before restore", value: "Host isolated, credentials rotated" },
     { label: "Services down", value: null },
     { label: "Critical services", value: "auth, database, app, web" },
     { label: "Backups available", value: "4 nightly snapshots (off-site)" },
@@ -465,7 +522,10 @@ const SERVICE_LAYOUT = {
 function readSeed() {
   const q = typeof location !== "undefined" ? location.search : "";
   const v = typeof URLSearchParams !== "undefined" ? new URLSearchParams(q).get("seed") : null;
-  return v && v.trim() ? v.trim() : "demo";
+  // A2: the URL seed is untrusted. Keep only letters, digits, "-" and "_", at
+  // most 32 of them; anything else (markup, quotes, spaces) is dropped.
+  const clean = (v || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32);
+  return clean || "demo";
 }
 const SEED = readSeed();
 
@@ -509,7 +569,7 @@ const SNAPSHOT_BASE = [
     id: "snap-1224",
     takenAt: "2026-12-24 03:00 UTC",
     integrity: "corrupted",
-    reportedIntegrity: "corrupted",
+    reportedIntegrity: "unverified",
     dataLossHours: 30.7,
     dataLostIfUsed: "Lose ~30.7h of orders (since 24 Dec 03:00 UTC)",
   },
@@ -517,7 +577,7 @@ const SNAPSHOT_BASE = [
     id: "snap-1223",
     takenAt: "2026-12-23 03:00 UTC",
     integrity: "intact",
-    reportedIntegrity: "intact",
+    reportedIntegrity: "unverified",
     dataLossHours: 54.7,
     dataLostIfUsed: "Lose ~54.7h of orders (since 23 Dec 03:00 UTC)",
   },
@@ -525,24 +585,25 @@ const SNAPSHOT_BASE = [
     id: "snap-1222",
     takenAt: "2026-12-22 03:00 UTC",
     integrity: "intact",
-    reportedIntegrity: "intact",
+    reportedIntegrity: "unverified",
     dataLossHours: 78.7,
     dataLostIfUsed: "Lose ~78.7h of orders (since 22 Dec 03:00 UTC)",
   }
 ];
 
 /* Snapshot: id, takenAt, integrity = TRUE state (intact/corrupted/poisoned),
-   reportedIntegrity = what the UI shows before the player verifies it,
+   reportedIntegrity = "unverified" for every snapshot until the player verifies
+   it (audit C2: no verdict, only raw evidence, before verification),
    dataLossHours (numeric, used by scoring) + dataLostIfUsed (human text),
    evidence (shown to the player so integrity is never a verdict without proof).
    The poisoned snapshot is reported UNVERIFIED until selected (Task 3). */
 const SNAPSHOTS = SNAPSHOT_BASE.map((b, i) => {
   if (i === VARIANT.poisonedIndex) return { ...b, integrity: "poisoned", reportedIntegrity: "unverified",
-    evidence: "SHA-256 manifest mismatch on 12 files · scanner flagged an unknown encoder routine in backup-agent v3.4.1 (snapshot " + b.takenAt + ")" };
+    evidence: "Checksums match 41/41 blocks · restore test passed · scanner: 1 unknown routine in backup-agent v3.4.1 (agent updated 02:40 UTC, change not reviewed)" };
   if (i === VARIANT.corruptedIndex) return { ...b, integrity: "corrupted", reportedIntegrity: "corrupted",
-    evidence: "Checksum verify FAILED: 3 of 41 data blocks unreadable · restore test on the " + b.takenAt.slice(0, 10) + " snapshot aborted" };
+    evidence: "Checksum verify FAILED: 3 of 41 data blocks unreadable · restore test aborted" };
   return { ...b, integrity: "intact", reportedIntegrity: "intact",
-    evidence: "Checksums match 41/41 blocks · clean scan · restore test passed (" + b.takenAt + " snapshot)" };
+    evidence: "Checksums match 41/41 blocks · restore test passed · scanner: 0 unknown routines" };
 });
 const POISONED_SNAPSHOT = SNAPSHOTS[VARIANT.poisonedIndex];
 
@@ -564,40 +625,51 @@ const INJECTS = [
     text: "The backup from " + POISONED_SNAPSHOT.takenAt + " carries an unknown encoder routine: restoring from it would re-infect the server. It is quarantined.",
     gapId: "gap-backup-agent"
   },
+  // H9: every other inject is caused by HOW the player restored, never by a
+  // step every run must take. A careful run (smoke-test before building on a
+  // service) fires none of them. `when(ctx)` is checked at each restore.
   {
     id: "expired-auth-tokens",
     name: "Expired auth tokens",
-    trigger: "Auth Service is restored",
-    on: { event: "serviceUp", serviceId: "auth" },
-    effect: { type: "restoreExtra", serviceId: "app", extraSeconds: 25 },
-    text: "Auth came back with expired signing tokens: every app instance must re-authenticate. App Server restore costs +25s.",
+    trigger: "App Server is restored on top of an Auth Service that was not smoke-tested yet",
+    on: { event: "serviceUp", serviceId: "app" },
+    when: () => isUntested("auth"),
+    why: () => "You restored App Server while Auth Service was still untested (not smoke-tested)",
+    effect: { type: "nextRestoreExtra", extraSeconds: 25 },
+    text: "Auth came back with expired signing tokens that a smoke test would have caught: every app instance must re-authenticate before the next restore.",
     gapId: "gap-token-rotation"
   },
   {
     id: "disk-pressure",
     name: "Disk pressure on database host",
-    trigger: "Database is restored",
-    on: { event: "serviceUp", serviceId: "database" },
+    trigger: "A service is restored before Database was smoke-tested",
+    on: { event: "serviceUp" },
+    when: ctx => ctx.serviceId !== "database" && isUntested("database"),
+    why: () => "You kept restoring without smoke-testing Database first",
     effect: { type: "nextRestoreExtra", extraSeconds: 15 },
-    text: "Temp space on the database host is nearly full after the restore. The next restore needs cleanup first: +15s.",
+    text: "Temp space on the database host is nearly full. The next restore needs cleanup first: +15s if deferred.",
     gapId: "gap-disk-alerting"
   },
   {
     id: "queue-backlog",
     name: "Queue backlog",
-    trigger: "App Server is restored",
-    on: { event: "serviceUp", serviceId: "app" },
+    trigger: "Several services are restored in a row without smoke tests",
+    on: { event: "serviceUp" },
+    when: ctx => untestedOthers(ctx.serviceId) >= 2,
+    why: ctx => "You restored " + (untestedOthers(ctx.serviceId) + 1) + " services in a row without smoke-testing them",
     effect: { type: "restoreExtra", serviceId: "queue", extraSeconds: 20 },
-    text: "Two days of queued jobs survived the outage and must be drained before the queue accepts work: queue restore costs +20s.",
+    text: "Two days of queued jobs survived the outage and must be drained before the queue accepts work: queue restore costs +20s if deferred.",
     gapId: "gap-queue-durability"
   },
   {
     id: "cdn-stale-cache",
     name: "CDN serves pre-incident pages",
-    trigger: "App Server is restored",
-    on: { event: "serviceUp", serviceId: "app" },
+    trigger: "Several services are restored in a row without smoke tests",
+    on: { event: "serviceUp" },
+    when: ctx => untestedOthers(ctx.serviceId) >= 2,
+    why: ctx => "You restored " + (untestedOthers(ctx.serviceId) + 1) + " services in a row without smoke-testing them, with the CDN still holding pre-incident pages",
     effect: { type: "restoreExtra", serviceId: "web", extraSeconds: 15 },
-    text: "The CDN still serves pre-incident pages and error captures. It must be purged before the frontend goes live: Web Frontend restore costs +15s.",
+    text: "The CDN still serves pre-incident pages and error captures. It must be purged before the frontend goes live: web restore costs +15s if deferred.",
     gapId: "gap-cdn-purge"
   }
 ];
@@ -605,6 +677,14 @@ const INJECTS = [
 /* Cap on fired injects, excluding the snapshot reveal (it always fires
    on the demo path). Keeps total added time demo-friendly: at most +60s scripted. */
 const MAX_DIRECTED_INJECTS = 3;
+
+/* H8: a fired inject is a choice, not a bill. Pay its cost now, or defer it:
+   deferred costs land on a later restore with this fee added, and cost nothing
+   if no restore follows. Either way only real time moves the score. */
+const DEFER_FEE_SECONDS = 10;
+/* Honest ceiling for the "Gaps found" line: the snapshot reveal plus the
+   directed-inject cap. One run can never expose more, however it is played. */
+const MAX_REACHABLE_GAPS = 1 + MAX_DIRECTED_INJECTS;
 const AI_TIMEOUT_MS = 4000;
 
 /* Planted gaps the injects expose. Consumed by the Task 6 debrief/checklist.
@@ -666,9 +746,11 @@ const ENGINE = {
   sourceLocked: false,          // true after the first successful restore
   firedInjects: [],             // inject ids that fired, in order (Task 4)
   extraCosts: [],               // pending { serviceId, extraSeconds, injectId, name } paid on that service's restore
-  nextRestoreExtra: null,       // pending surcharge paid on the next successful restore
+  nextRestoreExtras: [],        // pending { extraSeconds, injectId, name } paid on the next successful restore
+  pendingChoice: null,          // H8: { injectId } fired but not yet paid or deferred
+  injectPaidNow: 0,             // seconds paid up front through H8 choices
   aiChoice: null,               // cached { injectId, reason } from the AI director, schema-validated
-  directorStats: { ai: 0, scripted: 0, rejected: 0 }, // how each firing was chosen
+  directorStats: { ai: 0, scripted: 0, rejected: 0, skipped: 0 }, // how each firing was chosen
   hypothesis: null,             // { believedSnapshotId, maxDataLossHours, isDefault }, fixed at Start (Task B)
   verdicts: null,               // per-service verdicts, set once at finish (Task 5)
   log: []                        // append-only: events are pushed, never edited
@@ -718,9 +800,10 @@ function startDrill() {
   timerStartedAt = performance.now();
   document.getElementById("startBtn").disabled = true;
   document.getElementById("startBtn").textContent = "Drill running";
+  document.body.dataset.phase = "running";
   commitHypothesis();
-  document.getElementById("replayBtn").hidden = false;
   logEvent("DRILL_STARTED", "player", "Drill started. Budget 10:00.");
+  prefetchNextInject();
   timerHandle = setInterval(tick, 200);
 }
 
@@ -756,12 +839,12 @@ function downSummary() {
 
 function renderScenario() {
   const s = SCENARIO;
+  document.getElementById("scenarioHead").textContent = s.title + " · " + s.detectedAt;
+  document.getElementById("scenarioSummary").textContent = s.summary;
   renderDownCount();
   document.getElementById("scenario").innerHTML =
-    '<p class="headline">' + s.title + ' · ' + s.detectedAt + '</p>' +
-    '<p>' + s.summary + '</p>' +
-    '<div class="facts">' + s.facts.map(f =>
-      '<span>' + f.label + ': <b>' + (typeof f.value === "function" ? f.value() : f.value ?? downSummary()) + '</b></span>').join("") + '</div>';
+    s.facts.map(f =>
+      '<span>' + esc(f.label) + ': <b' + (f.value === null ? ' id="factDown"' : '') + '>' + esc(typeof f.value === "function" ? f.value() : f.value ?? downSummary()) + '</b></span>').join("");
 }
 
 /* ==========================================================================
@@ -777,10 +860,46 @@ const list = names => names.length === 1 ? names[0]
   : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
 
 const isVerified = id => ENGINE.serviceStatus[id] === "verified";
+const isSmokeFailed = id => ENGINE.serviceStatus[id] === "smoke-failed";
+/* H9 vocabulary: "untested" = restored (or smoke-failed) but never proven by a smoke test. */
+const isUntested = id => ["unverified", "smoke-failed"].includes(ENGINE.serviceStatus[id]);
+const untestedOthers = id => SERVICES.filter(x => x.id !== id && isUntested(x.id)).length;
+
+const CLICK_GUARD_MS = 400;
+let lastCardClick = { id: null, at: 0 };
+
+/* L1: an action that costs more simulated seconds than are left is rejected
+   before anything is charged. Returns false (and says why) when unaffordable. */
+function canAfford(costSeconds, what) {
+  updateClock();
+  if (ENGINE.phase !== "running") return false;
+  if (costSeconds <= ENGINE.remaining) return true;
+  logEvent("ACTION_REJECTED", "system",
+    what + " needs " + costSeconds + "s but only " + ENGINE.remaining.toFixed(0) + "s are left. Nothing was charged.");
+  setGraphMsg("Not enough time left: " + what + " needs " + costSeconds + "s, " + ENGINE.remaining.toFixed(0) + "s remaining.", "fail");
+  return false;
+}
 
 /* One click handler for every card state. */
+/* H5: a click before Start is answered: a message and the Start button highlighted. */
+function sayStartFirst(elId, text) {
+  const el = document.getElementById(elId);
+  el.textContent = text;
+  el.className = el.className.replace(/ (ok|fail)/g, "") + " fail";
+  const start = document.getElementById("startBtn");
+  start.classList.remove("nudge");
+  void start.offsetWidth; // restart the CSS animation
+  start.classList.add("nudge");
+  start.focus({ preventScroll: true });
+}
+
 function clickService(serviceId) {
-  if (ENGINE.phase !== "running") return; // nothing to do before Start
+  if (ENGINE.phase === "idle") return sayStartFirst("graphMsg", "Press Start drill first — then click a service card to restore it.");
+  if (ENGINE.phase !== "running") return; // nothing to do after the drill ended
+  // H10: a repeat click on the same card within 400 ms is one click, never two.
+  const now = performance.now();
+  if (lastCardClick.id === serviceId && now - lastCardClick.at < CLICK_GUARD_MS) return;
+  lastCardClick = { id: serviceId, at: now };
   const status = ENGINE.serviceStatus[serviceId];
   if (status === "down") return restoreService(serviceId);
   if (status === "verified") {
@@ -798,11 +917,34 @@ function logCriticalVerifiedIfDone() {
   ENGINE.criticalVerifiedLogged = true;
   logEvent("CRITICAL_SERVICES_VERIFIED", "system",
     "All critical services verified: " + list(criticalServices().map(nameOf)) + ".");
-  setGraphMsg("All critical services are verified. Press Finish drill now, or keep restoring and verifying the remaining services.", "ok");
+  // M1: the clock score is frozen from here, so say what is still open before Finish.
+  const sc = computeScore();
+  const untested = SERVICES.filter(x => !isVerified(x.id)).length;
+  const open = (SCORE_MAX_VERIFY - sc.verifyPts) + Math.round(SCORE_MAX_MISTAKES * (SERVICES.length - sc.inputs.restored) / SERVICES.length);
+  logEvent("POINTS_OPEN", "system", "All critical services are verified. " + untested + " services untested: up to " + open + " points left.", null, { untested, pointsOpen: open });
+  setGraphMsg("Shop is live. " + untested + (untested === 1 ? " service" : " services") + " untested: up to " + open + " points left. Finish now, or keep restoring and testing.", "ok");
+}
+
+/* H6: a dependency that failed its smoke test is not up. Everything above it
+   stays blocked until it is repaired and verified. */
+function brokenDeps(serviceId) {
+  const svc = SERVICES.find(x => x.id === serviceId);
+  return svc.deps.filter(d => ENGINE.serviceStatus[d] === "down" || isSmokeFailed(d));
 }
 
 function smokeTest(serviceId) {
   const svc = SERVICES.find(x => x.id === serviceId);
+  const broken = brokenDeps(serviceId);
+  if (broken.length) {
+    logEvent("SERVICE_TEST_BLOCKED", "player",
+      "Smoke test of " + svc.name + " refused: " + list(broken.map(nameOf)) + " failed " +
+      (broken.length === 1 ? "its" : "their") + " smoke test. Repair and verify " + list(broken.map(nameOf)) + " first (no time wasted).",
+      null, { serviceId, missingDeps: broken.slice() });
+    setGraphMsg(svc.name + " cannot be tested: " + list(broken.map(nameOf)) + " failed " +
+      (broken.length === 1 ? "its" : "their") + " smoke test. Repair it first.", "fail");
+    return;
+  }
+  if (!canAfford(SMOKE_TEST_SECONDS, "a smoke test of " + svc.name)) return;
   const attempt = (ENGINE.smokeAttempts[serviceId] || 0) + 1;
   ENGINE.smokeAttempts[serviceId] = attempt;
   const repaired = ENGINE.log.some(e => e.type === "SERVICE_REPAIRED" && e.serviceId === serviceId);
@@ -821,7 +963,7 @@ function smokeTest(serviceId) {
     logEvent("SERVICE_VERIFIED", "player",
       svc.name + " verified: smoke test #" + attempt + " passed (" + SMOKE_TEST_SECONDS + "s).",
       null, { serviceId, attempt });
-    setGraphMsg(svc.name + " ● VERIFIED (smoke test passed, −" + SMOKE_TEST_SECONDS + "s).", "ok");
+    setGraphMsg(svc.name + " ● BACK IN SERVICE (smoke test passed, −" + SMOKE_TEST_SECONDS + "s).", "ok");
   }
   logCriticalVerifiedIfDone();
   if (SERVICES.every(x => isVerified(x.id))) finishDrill("all services verified");
@@ -832,6 +974,7 @@ function smokeTest(serviceId) {
 /* Repair after a failed smoke test: back to unverified, then smoke-test again. */
 function repairService(serviceId) {
   const svc = SERVICES.find(x => x.id === serviceId);
+  if (!canAfford(SMOKE_REPAIR_SECONDS, "the repair of " + svc.name)) return;
   ENGINE.timeUsed += SMOKE_REPAIR_SECONDS;
   ENGINE.serviceStatus[serviceId] = "unverified";
   const text = SMOKE_REPAIRS[serviceId] || (svc.name + " repaired. It is back to unverified: smoke-test it again.");
@@ -844,20 +987,32 @@ function repairService(serviceId) {
 function restoreService(serviceId) {
   if (ENGINE.phase !== "running") return; // nothing can be restored before Start
   const svc = SERVICES.find(x => x.id === serviceId);
+  // H8: a restore on top of an unanswered inject choice defers it (logged).
+  resolvePendingChoice("auto-defer");
+  const missing = brokenDeps(serviceId);
+  // L1: the full price (penalty, or restore + surcharges) is checked before it is charged.
+  let surcharge = 0;
+  if (!missing.length && ENGINE.chosenSnapshotId) {
+    ENGINE.nextRestoreExtras.forEach(x => { surcharge += x.extraSeconds; });
+    ENGINE.extraCosts.forEach(x => { if (x.serviceId === serviceId) surcharge += x.extraSeconds; });
+  }
+  if (missing.length && !canAfford(RESTORE_PENALTY_SECONDS, "a blocked restore of " + svc.name)) return;
+  if (!missing.length && ENGINE.chosenSnapshotId &&
+      !canAfford(RESTORE_SECONDS[serviceId] + surcharge, "the restore of " + svc.name)) return;
   const attempt = (ENGINE.attempts[serviceId] || 0) + 1;
   ENGINE.attempts[serviceId] = attempt;
-  const missing = svc.deps.filter(d => ENGINE.serviceStatus[d] === "down");
 
   if (missing.length) {
     ENGINE.failedAttempts += 1;
     ENGINE.timeUsed += RESTORE_PENALTY_SECONDS; // dependency failure fires before any snapshot check
     ENGINE.blockedDeps = missing;
     logEvent("RESTORE_FAILED", "player",
-      svc.name + " cannot start: " + list(missing.map(nameOf)) + " still down. " +
+      svc.name + " cannot start: " + list(missing.map(nameOf)) + " " +
+      (missing.length === 1 ? "is not up (" + (isSmokeFailed(missing[0]) ? "failed its smoke test" : "down") + "). "
+        : "are not up (" + list(missing.map(d => nameOf(d) + (isSmokeFailed(d) ? " failed its smoke test" : " down"))) + "). ") +
       "Wasted " + RESTORE_PENALTY_SECONDS + "s.",
       null, { serviceId, missingDeps: missing.slice(), attempt });
-    setGraphMsg(svc.name + " cannot start: " + list(missing.map(nameOf)) + " still down. −" +
-      RESTORE_PENALTY_SECONDS + "s wasted. Restore the highlighted services first.", "fail");
+    setGraphMsg(svc.name + " cannot start: " + list(missing.map(nameOf)) + " not up (" + (missing.length === 1 ? (isSmokeFailed(missing[0]) ? "failed its smoke test" : "down") : list(missing.map(d => nameOf(d) + (isSmokeFailed(d) ? " failed its smoke test" : " down")))) + "). −" + RESTORE_PENALTY_SECONDS + "s wasted. Repair and verify the highlighted services first.", "fail");
   } else if (!ENGINE.chosenSnapshotId) {
     // Dependencies fine, but nothing to restore from: blocked, no time wasted.
     ENGINE.blockedDeps = [];
@@ -871,11 +1026,11 @@ function restoreService(serviceId) {
     // Surcharges from fired injects are paid here (each is consumed once).
     let extra = 0;
     const paid = [];
-    if (ENGINE.nextRestoreExtra) {
-      extra += ENGINE.nextRestoreExtra.extraSeconds;
-      paid.push(ENGINE.nextRestoreExtra.name);
-      ENGINE.nextRestoreExtra = null;
-    }
+    ENGINE.nextRestoreExtras.forEach(x => {
+      extra += x.extraSeconds;
+      paid.push(x.name + " (deferred)");
+    });
+    ENGINE.nextRestoreExtras = [];
     ENGINE.extraCosts = ENGINE.extraCosts.filter(x => {
       if (x.serviceId !== serviceId) return true;
       extra += x.extraSeconds;
@@ -890,7 +1045,7 @@ function restoreService(serviceId) {
     logEvent("RESTORE_SUCCEEDED", "player",
       svc.name + " restored (" + base + "s" + (extra ? " + " + extra + "s for " + list(paid) : "") + ") — unverified until smoke-tested.",
       null, { serviceId, missingDeps: [], attempt, baseSeconds: base, extraSeconds: extra, paidInjects: paid.slice() });
-    setGraphMsg(svc.name + " RESTORED — UNVERIFIED (−" + base + "s" + (extra ? " −" + extra + "s (" + list(paid) + ")" : "") + "). Click it to smoke-test.", "ok");
+    setGraphMsg(svc.name + " STARTED · NOT TESTED (restored, −" + base + "s" + (extra ? " −" + extra + "s (" + list(paid) + ")" : "") + "). Click it to smoke-test.", "ok");
     runDirector({ event: "serviceUp", serviceId });
   }
   updateClock();
@@ -906,6 +1061,7 @@ function restoreService(serviceId) {
    ========================================================================== */
 
 function selectSnapshot(snapshotId) {
+  if (ENGINE.phase === "idle") return sayStartFirst("snapMsg", "Press Start drill first — then choose a backup snapshot.");
   if (ENGINE.phase !== "running") return;
   const snap = SNAPSHOTS.find(x => x.id === snapshotId);
   const state = ENGINE.snapshots[snapshotId];
@@ -914,15 +1070,26 @@ function selectSnapshot(snapshotId) {
     return;
   }
   if (state === "selected") return;
+  // H7: once a service was restored the source is locked, for every snapshot.
+  if (ENGINE.sourceLocked) {
+    logEvent("SNAPSHOT_SWITCH_BLOCKED", "player",
+      "Cannot switch to " + snap.takenAt + ": services were already restored from " +
+      snapshotById(ENGINE.chosenSnapshotId).takenAt + ". Restore source is locked (no time wasted, no effect on the score).",
+      null, { snapshotId });
+    setSnapMsg("Restore source is locked: services were already restored from " +
+      snapshotById(ENGINE.chosenSnapshotId).takenAt + ".", "fail");
+    return;
+  }
   const elapsed = () => " (" + SNAPSHOT_VERIFY_SECONDS + "s)";
 
   if (snap.integrity !== "intact") {
+    if (!canAfford(SNAPSHOT_VERIFY_SECONDS, "the verification of snapshot " + snap.takenAt)) return;
     ENGINE.timeUsed += SNAPSHOT_VERIFY_SECONDS;
     ENGINE.snapshots[snapshotId] = "unusable";
     const label = snap.integrity === "poisoned" ? "POISONED" : "CORRUPTED";
     const advice = snap.integrity === "poisoned"
-      ? " Do not restore from it. Roll back to an older snapshot."
-      : " It cannot be restored from. Pick an intact snapshot.";
+      ? " Do not restore from it. Choose another snapshot."
+      : " It cannot be restored from. Choose another snapshot.";
     // Demo beat: the poisoning reveal is traced to the player's decision + the evidence.
     let reveal = null;
     if (snap.integrity === "poisoned") {
@@ -936,22 +1103,13 @@ function selectSnapshot(snapshotId) {
       reveal ? reveal.id : null, { snapshotId, integrity: snap.integrity, evidence: snap.evidence });
     setSnapMsg("Snapshot " + snap.takenAt + " is " + label.toLowerCase() + " — " + snap.evidence + "." + advice, "fail");
   } else {
-    if (ENGINE.sourceLocked) {
-      logEvent("SNAPSHOT_SWITCH_BLOCKED", "player",
-        "Cannot switch to " + snap.takenAt + ": services were already restored from " +
-        snapshotById(ENGINE.chosenSnapshotId).takenAt + ". Restore source is locked.", null, { snapshotId });
-      setSnapMsg("Restore source is locked: services were already restored from " +
-        snapshotById(ENGINE.chosenSnapshotId).takenAt + ".", "fail");
-      return;
-    }
-    if (ENGINE.chosenSnapshotId) ENGINE.snapshots[ENGINE.chosenSnapshotId] = "open";
     ENGINE.snapshots[snapshotId] = "selected";
     ENGINE.chosenSnapshotId = snapshotId;
     ENGINE.dataLossHours = snap.dataLossHours;
     logEvent("SNAPSHOT_SELECTED", "player",
-      "Snapshot " + snap.takenAt + " committed as restore source. Rolling back loses ~" +
+      "Snapshot " + snap.takenAt + " verified intact and committed as restore source. Rolling back loses ~" +
       snap.dataLossHours + "h of orders.", null, { snapshotId, dataLossHours: snap.dataLossHours });
-    setSnapMsg("Restoring from " + snap.takenAt + ". Rolling back loses ~" + snap.dataLossHours + "h of orders.", "ok");
+    setSnapMsg("Snapshot " + snap.takenAt + " verified intact. Restoring from it loses ~" + snap.dataLossHours + "h of orders.", "ok");
   }
   updateClock();
   renderSnapshots();
@@ -968,80 +1126,84 @@ function snapshotById(id) {
 
 const HYPOTHESIS_CAPS = [12, 36, 60, 84]; // accepted data loss, hours
 
-/* Default: the newest snapshot REPORTED clean, and the tightest cap that still
-   covers rolling back to it. Both are derived from SNAPSHOTS, never hardcoded. */
-function defaultHypothesis() {
-  const clean = SNAPSHOTS.filter(s => s.reportedIntegrity === "intact")
-    .slice().sort((a, b) => b.takenAt.localeCompare(a.takenAt));
-  const snap = clean[0] || SNAPSHOTS[0];
-  const cap = HYPOTHESIS_CAPS.find(h => h >= snap.dataLossHours) ?? HYPOTHESIS_CAPS[HYPOTHESIS_CAPS.length - 1];
-  return { believedSnapshotId: snap.id, maxDataLossHours: cap };
-}
+const HYP_NONE = "";
 
+/* C2: no default answer. Both controls start on a neutral "not chosen" option;
+   an untouched hypothesis is logged honestly as "not chosen". */
 function renderHypothesisControls() {
-  const d = defaultHypothesis();
   const snapSel = document.getElementById("hypSnapshot");
   snapSel.replaceChildren();
+  const noneS = document.createElement("option");
+  noneS.value = HYP_NONE; noneS.textContent = "— not chosen —";
+  snapSel.appendChild(noneS);
   SNAPSHOTS.forEach(s => {
     const o = document.createElement("option");
     o.value = s.id;
     o.textContent = s.takenAt;
     snapSel.appendChild(o);
   });
-  snapSel.value = d.believedSnapshotId;
+  snapSel.value = HYP_NONE;
   const capSel = document.getElementById("hypCap");
   capSel.replaceChildren();
+  const noneC = document.createElement("option");
+  noneC.value = HYP_NONE; noneC.textContent = "— not chosen —";
+  capSel.appendChild(noneC);
   HYPOTHESIS_CAPS.forEach(h => {
     const o = document.createElement("option");
     o.value = String(h);
     o.textContent = "≤ " + h + "h";
     capSel.appendChild(o);
   });
-  capSel.value = String(d.maxDataLossHours);
+  capSel.value = HYP_NONE;
 }
 
 /* Called at Start: freeze the two controls and commit what they hold. */
 function commitHypothesis() {
-  const believedSnapshotId = document.getElementById("hypSnapshot").value;
-  const maxDataLossHours = Number(document.getElementById("hypCap").value);
-  const d = defaultHypothesis();
-  ENGINE.hypothesis = {
-    believedSnapshotId,
-    maxDataLossHours,
-    isDefault: believedSnapshotId === d.believedSnapshotId && maxDataLossHours === d.maxDataLossHours
-  };
+  const believedSnapshotId = document.getElementById("hypSnapshot").value || null;
+  const maxDataLossHours = Number(document.getElementById("hypCap").value) || null;
+  ENGINE.hypothesis = { believedSnapshotId, maxDataLossHours, isDefault: !believedSnapshotId && maxDataLossHours === null };
   document.getElementById("hypSnapshot").disabled = true;
   document.getElementById("hypCap").disabled = true;
-  logEvent("HYPOTHESIS_COMMITTED", "player",
-    "Opening hypothesis: believes snapshot " + snapshotById(believedSnapshotId).takenAt + " is clean; accepts at most " +
-    maxDataLossHours + "h of data loss" + (ENGINE.hypothesis.isDefault ? " (defaults, untouched)." : " (changed from the defaults).") +
-    " Does not affect the score.",
+  logEvent("HYPOTHESIS_COMMITTED", "player", hypothesisSummary(ENGINE.hypothesis) + " Does not affect the score.",
     null, { believedSnapshotId, maxDataLossHours, isDefault: ENGINE.hypothesis.isDefault });
 }
 
-/* Hypothesis vs what this run actually did. Reads the committed event so the
+function hypothesisSummary(h) {
+  const snap = h.believedSnapshotId ? snapshotById(h.believedSnapshotId) : null;
+  const belief = snap ? "believes snapshot " + snap.takenAt + " is clean" : "no snapshot belief was chosen";
+  const cap = h.maxDataLossHours ? "accepts at most " + h.maxDataLossHours + "h of data loss" : "no data-loss limit was chosen";
+  return "Opening hypothesis: " + belief + "; " + cap + (h.isDefault ? " (left untouched)." : " (chosen by the player).");
+}
+
+/* Reads the committed event so the
    comparison can never drift from the log. Returns null without the event. */
 function buildHypothesisReport() {
   const L = ENGINE.log;
   const ev = L.find(e => e.type === "HYPOTHESIS_COMMITTED");
   if (!ev) return null;
-  const believed = snapshotById(ev.believedSnapshotId);
   const committed = L.filter(e => e.type === "SNAPSHOT_SELECTED").pop();
   const label = integrity => integrity.toUpperCase();
-  const snapshotLine = believed.integrity === "intact"
-    ? "Snapshot belief held: you believed " + believed.takenAt + " was clean, and it is " + label(believed.integrity) + ". Evidence: " + believed.evidence + "."
+  const believed = ev.believedSnapshotId ? snapshotById(ev.believedSnapshotId) : null;
+  const snapshotLine = !believed
+    ? "Snapshot belief: none was chosen before Start, so there was nothing to compare."
+    : believed.integrity === "intact"
+    ? "Snapshot belief held: you believed " + believed.takenAt + " was clean, and it is INTACT."
     : "Snapshot belief was wrong: you believed " + believed.takenAt + " was clean, but it is " + label(believed.integrity) + ". Evidence: " + believed.evidence + ".";
   let lossLine;
   if (!committed) {
-    lossLine = "Data-loss limit: no snapshot was committed in this run, so there is no actual data loss to compare with your limit of ≤" + ev.maxDataLossHours + "h.";
+    lossLine = ev.maxDataLossHours
+      ? "Data-loss limit: no snapshot was committed in this run, so there is no actual data loss to compare with your limit of ≤" + ev.maxDataLossHours + "h."
+      : "Data-loss limit: none was chosen.";
   } else {
     const h = committed.dataLossHours;
-    lossLine = "Data-loss limit " + (h <= ev.maxDataLossHours ? "held" : "exceeded") + ": you accepted ≤" + ev.maxDataLossHours +
+    lossLine = !ev.maxDataLossHours ? "Data-loss limit: none was chosen; rolling back to the committed snapshot " + snapshotById(committed.snapshotId).takenAt + " lost ~" + h + "h of orders."
+      : "Data-loss limit " + (h <= ev.maxDataLossHours ? "held" : "exceeded") + ": you accepted ≤" + ev.maxDataLossHours +
       "h; rolling back to the committed snapshot " + snapshotById(committed.snapshotId).takenAt + " lost ~" + h + "h of orders.";
   }
   return {
-    believed, correct: believed.integrity === "intact",
+    believed, correct: !believed ? null : believed.integrity === "intact",
     maxDataLossHours: ev.maxDataLossHours, isDefault: ev.isDefault,
+    unchanged: believed === null && ev.maxDataLossHours === null,
     actualLossHours: committed ? committed.dataLossHours : null,
     withinLimit: committed ? committed.dataLossHours <= ev.maxDataLossHours : null,
     lines: [snapshotLine, lossLine, "The hypothesis never affects the score."]
@@ -1056,11 +1218,13 @@ function setSnapMsg(text, kind) {
 
 /* ==========================================================================
    TASK 4 — Inject director (US-4)
-   Scripted: deterministic, always available. When several allowed injects are
-   eligible at one firing point, the scripted pick is the first in library order.
+   Scripted adversary: deterministic, always available. When several allowed
+   injects are eligible at one firing point, it takes the first in library order.
    AI: if window.FIRE_DRILL_AI is provided it is asked IN THE BACKGROUND which
-   allowed inject to take next. Its reply is schema-validated; anything invalid,
-   late or failing falls back to the scripted pick. No await in the action path.
+   allowed inject to take next. Its reply is schema-validated; anything invalid
+   or failing falls back to the scripted pick. An early AI choice is only used
+   while it is still eligible; each skip is written to the log. No await in the
+   action path.
    ========================================================================== */
 
 function injectById(id) {
@@ -1071,56 +1235,102 @@ function gapById(id) {
   return GAPS.find(g => g.id === id);
 }
 
-/* Injects that may fire at this point: not yet fired, trigger matches, cap open. */
+/* Injects that may fire at this point: not yet fired, trigger matches, the
+   player's behaviour matches, cap open. */
 function eligibleInjects(ctx) {
   const directed = ENGINE.firedInjects.filter(id => id !== "encoder-in-newest-snapshot").length;
   if (ctx.event === "serviceUp" && directed >= MAX_DIRECTED_INJECTS) return [];
   return INJECTS.filter(i => !ENGINE.firedInjects.includes(i.id) &&
     i.on.event === ctx.event &&
-    (i.on.serviceId === undefined || i.on.serviceId === ctx.serviceId));
+    (i.on.serviceId === undefined || i.on.serviceId === ctx.serviceId) &&
+    (ctx.event !== "serviceUp" || (i.when && i.when(ctx))));
 }
 
-const TRIGGER_REASONS = {
-  "encoder-in-newest-snapshot": "the player selected the unverified snapshot (" + POISONED_SNAPSHOT.takenAt + ")",
-  "expired-auth-tokens": "You restored Auth Service.",
-  "disk-pressure": "You restored Database.",
-  "queue-backlog": "You restored App Server.",
-  "cdn-stale-cache": "You restored App Server while the CDN still held pre-incident pages."
-};
+function triggerReasonFor(inject, ctx) {
+  if (inject.id === "encoder-in-newest-snapshot") {
+    return "the player selected the unverified snapshot (" + POISONED_SNAPSHOT.takenAt + ")";
+  }
+  return inject.why(ctx) + " (behaviour: " + inject.trigger + ")";
+}
 
 function runDirector(ctx) {
   const eligible = eligibleInjects(ctx);
+  const cached = ENGINE.aiChoice;
   if (!eligible.length) return;
   let pick = eligible[0], chosenBy = "scripted", aiReason = null;
-  const cached = ENGINE.aiChoice;
-  if (cached && eligible.some(i => i.id === cached.injectId)) {
-    pick = injectById(cached.injectId);
-    chosenBy = "ai";
-    aiReason = cached.reason;
+  if (cached) {
+    if (eligible.some(i => i.id === cached.injectId)) {
+      pick = injectById(cached.injectId);
+      chosenBy = "ai";
+      aiReason = cached.reason;
+      ENGINE.aiChoice = null;
+    } else {
+      // Not thrown away silently: kept for a later point, and the skip is logged.
+      ENGINE.directorStats.skipped += 1;
+      logEvent("AI_CHOICE_SKIPPED", "system",
+        "The AI director's early choice (" + cached.injectId + ") is not eligible here; eligible: " +
+        list(eligible.map(i => i.id)) + ". The scripted adversary chose " + eligible[0].id +
+        "; the AI choice stays cached for a later point.", null,
+        { injectId: eligible[0].id, skippedInjectId: cached.injectId });
+    }
   }
-  ENGINE.aiChoice = null;
-  fireInject(pick, TRIGGER_REASONS[pick.id] || pick.trigger, chosenBy, aiReason);
+  fireInject(pick, triggerReasonFor(pick, ctx), chosenBy, aiReason);
   prefetchNextInject();
 }
 
-/* Fires an allowed inject: applies its effect and records why it fired. */
+/* H8: the player answers a fired inject. "pay" charges now; "defer" moves the
+   cost (+fee) onto a later restore; "auto-defer" is the same when a restore
+   arrives first. Returns true when the choice was settled. */
+function resolvePendingChoice(kind) {
+  const inj = ENGINE.pendingChoice ? injectById(ENGINE.pendingChoice.injectId) : null;
+  if (!inj) return false;
+  const eff = inj.effect;
+  if (kind === "pay") {
+    if (!canAfford(eff.extraSeconds, "paying " + inj.name + " now")) return false;
+    ENGINE.timeUsed += eff.extraSeconds;
+    ENGINE.injectPaidNow += eff.extraSeconds;
+  } else {
+    const withFee = { extraSeconds: eff.extraSeconds + DEFER_FEE_SECONDS, injectId: inj.id, name: inj.name };
+    if (eff.type === "restoreExtra") {
+      ENGINE.extraCosts.push({ serviceId: eff.serviceId, ...withFee });
+    } else {
+      ENGINE.nextRestoreExtras.push(withFee);
+    }
+  }
+  ENGINE.pendingChoice = null;
+  logEvent("INJECT_CHOICE", kind === "auto-defer" ? "system" : "player",
+    inj.name + ": " + (kind === "pay"
+      ? "paid now, −" + eff.extraSeconds + "s."
+      : "deferred" + (kind === "auto-defer" ? " by restoring before answering" : "") +
+        ", +" + (eff.extraSeconds + DEFER_FEE_SECONDS) + "s on a later restore (nothing if none follows)."),
+    inj.id, { injectId: inj.id, choice: kind === "pay" ? "pay" : "defer" });
+  updateClock();
+  renderInjectStrip();
+  return true;
+}
+
+/* Fires an allowed inject: records why it fired, and queues its cost as a choice. */
 function fireInject(inject, triggerReason, chosenBy, aiReason) {
   if (!inject || ENGINE.firedInjects.includes(inject.id)) return null;
+  resolvePendingChoice("auto-defer");
   ENGINE.firedInjects.push(inject.id);
   const eff = inject.effect;
-  if (eff.type === "restoreExtra") {
-    ENGINE.extraCosts.push({ serviceId: eff.serviceId, extraSeconds: eff.extraSeconds, injectId: inject.id, name: inject.name });
-  } else if (eff.type === "nextRestoreExtra") {
-    ENGINE.nextRestoreExtra = { extraSeconds: eff.extraSeconds, injectId: inject.id, name: inject.name };
-  } // snapshotPoisonReveal: the Task 3 verification quarantines the snapshot
+  if (eff.type !== "snapshotPoisonReveal") {
+    // The Task 3 verification quarantines the snapshot itself; no cost to choose.
+    ENGINE.pendingChoice = { injectId: inject.id };
+  }
   ENGINE.directorStats[chosenBy] += 1;
   const gap = gapById(inject.gapId);
-  logEvent("INJECT_FIRED", chosenBy === "ai" ? "AI" : "system",
-    inject.name + ". " + inject.text + " Why now: " + triggerReason + "." +
-    (gap ? " Planted gap: " + gap.title + "." : "") +
-    (aiReason ? " AI director: " + aiReason : ""),
+  let detail = inject.name + ". " + inject.text + " Why now: " + triggerReason + ".";
+  if (gap) detail += " Planted gap: " + gap.title + ".";
+  detail += chosenBy === "ai" ? " Chosen by the AI director: " + aiReason : " Chosen by the scripted adversary.";
+  if (ENGINE.pendingChoice) {
+    detail += " Choice: pay " + eff.extraSeconds + "s now or defer (+" + (eff.extraSeconds + DEFER_FEE_SECONDS) + "s later).";
+  }
+  logEvent("INJECT_FIRED", chosenBy === "ai" ? "AI" : "system", detail,
     inject.id, { injectId: inject.id, triggerReason, gapId: inject.gapId, chosenBy, aiReason });
   renderInjectStrip();
+  renderDirectorBadge();
   return inject;
 }
 
@@ -1160,7 +1370,8 @@ function prefetchNextInject() {
   const ai = typeof window !== "undefined" ? window.FIRE_DRILL_AI : undefined;
   if (typeof ai !== "function" || aiBusy) return;
   const candidates = INJECTS.filter(i => !ENGINE.firedInjects.includes(i.id) && i.on.event === "serviceUp");
-  if (candidates.length < 2) return;
+  if (candidates.length < 2) return; // nothing left to choose between
+  ENGINE.directorAsked = (ENGINE.directorAsked || 0) + 1;
   aiBusy = true;
   const request = {
     candidates: candidates.map(i => ({ injectId: i.id, trigger: i.trigger, effect: i.effect, text: i.text })),
@@ -1184,43 +1395,67 @@ function prefetchNextInject() {
     .then(() => { aiBusy = false; });
 }
 
+function renderDirectorBadge() {
+  const el = document.getElementById("directorBadge");
+  const st = ENGINE.directorStats;
+  const hook = typeof window !== "undefined" && typeof window.FIRE_DRILL_AI === "function";
+  el.textContent = !hook ? "Inject director: scripted adversary (no AI connected)"
+    : "Inject director: AI hook connected · " + st.ai + " choice(s) by AI director, " + st.scripted + " by scripted adversary" +
+      (st.skipped ? " · " + st.skipped + " early AI choice(s) skipped as not eligible" : "");
+}
+
+/* The inject banner: what fired, the player behaviour that caused it, who
+   chose it (AI director or scripted adversary) and why, and the H8 choice. */
 function renderInjectStrip() {
   const host = document.getElementById("injectStrip");
+  document.getElementById("injectPanel").hidden = !ENGINE.firedInjects.length; // B3/H1: no empty panel, no board jump
   host.replaceChildren();
   if (!ENGINE.firedInjects.length) {
     const empty = document.createElement("div");
     empty.className = "inject empty";
-    empty.textContent = "No injects fired. Surprises are tied to your decisions or to gaps planted in the scenario.";
+    empty.textContent = "No injects fired. Injects are caused by how you restore (building on untested services) or by a planted gap in the backup.";
     host.appendChild(empty);
     return;
   }
   ENGINE.firedInjects.forEach(id => {
     const inj = injectById(id);
     const e = ENGINE.log.filter(x => x.type === "INJECT_FIRED" && x.injectId === id).pop();
+    const choice = ENGINE.log.filter(x => x.type === "INJECT_CHOICE" && x.injectId === id).pop();
+    const pending = ENGINE.pendingChoice && ENGINE.pendingChoice.injectId === id;
     const card = document.createElement("div");
     card.className = "inject";
-    card.innerHTML = '<div class="inject-top"><span class="tag">INJECT</span><b>' + inj.name + "</b>" +
-      '<span class="src">' + (e.chosenBy === "ai" ? "chosen by AI director" : "scripted") + "</span></div>" +
-      "<div>" + inj.text + "</div>" +
-      '<div class="why">Why now: ' + e.triggerReason + "</div>" +
-      '<div class="gap">Planted gap: ' + gapById(inj.gapId).title + "</div>";
+    card.innerHTML = '<div class="inject-top"><span class="tag">INJECT</span><b>' + esc(inj.name) + "</b>" +
+      '<span class="src">' + (e.chosenBy === "ai" ? "chosen by AI director" : "scripted adversary") + "</span></div>" +
+      "<div>" + esc(inj.text) + "</div>" +
+      '<div class="why">Why now: ' + esc(e.triggerReason) + "</div>" +
+      '<div class="why">' + (e.chosenBy === "ai" ? "AI director's reason: " + esc(e.aiReason) : "Chosen by the scripted adversary (first eligible inject in library order).") + "</div>" +
+      '<div class="gap">Planted gap: ' + esc(gapById(inj.gapId).title) + "</div>" +
+      (inj.effect.type === "snapshotPoisonReveal" ? "" :
+        pending
+          ? '<div class="choice"><button class="snap-btn" data-choice="pay">Pay +' + inj.effect.extraSeconds + "s now</button>" +
+            '<button class="snap-btn" data-choice="defer">Defer: +' + (inj.effect.extraSeconds + DEFER_FEE_SECONDS) + "s on a later restore</button>" +
+            "<span>(deferring costs nothing if no restore follows)</span></div>"
+          : '<div class="why">Your choice: ' + (choice ? esc(choice.detail.slice(inj.name.length + 2)) : "not recorded") + "</div>");
     host.appendChild(card);
   });
 }
 
 /* ==========================================================================
    TASK 5 — Score & verdict (US-5). Deterministic: computeScore() reads the
-   event log only; no model judgement is involved. Range 0-1000:
-     Time      350 × (1 − t / 600)   t = sim time (s) until all critical services
-                                       were VERIFIED. Live before that: sim time so far.
-                                       Never reached at finish: t = 600 → 0 pts.
-     Data      250 × (1 − h / 96)    h = hours of orders lost by the committed
-                                       snapshot (none committed → 96h → 0 pts).
-     Mistakes  150 − 50 × failed     failed = RESTORE_FAILED count, floor 0.
-     Verify    150 × verified / all  verified = distinct SERVICE_VERIFIED serviceIds.
-     Gaps      100 × found / total   found = distinct gapIds exposed by injects.
+   event log only; no model judgement is involved. Range 0-1000
+   (audited formula):
+     Time to live   350 × (1 − (t − par) / (600 − par)), clamped to 0..350.
+                    t = sim seconds until all critical services were VERIFIED
+                    (live: sim time so far). par = 370, or 395 when the false
+                    green is App Server or Database. Never passed → 0.
+     Backup choice  250 × (1 − (h − best) / (96 − best)), h = hours lost by the
+                    committed snapshot, best = least loss among intact
+                    snapshots. Critical services never passed → 0.
+     Restore order  150 × restored / 8 − 50 × failed restores, minimum 0.
+     Proven working 250 × verified / 8.
+   Gaps found are NOT scored (audit H7: picking the poisoned backup must never
+   pay). They stay in the debrief and the checklist.
    scoreEvidence() turns the same log into one proof line per component.
-   Finding gaps is a bonus, never a punishment.
    Verdict at finish, exactly one per service:
      FAILED   critical service down, unverified or smoke-failed at the end
               (the reason says which).
@@ -1229,8 +1464,30 @@ function renderInjectStrip() {
      VERIFIED smoke test passed and no surcharge.
    ========================================================================== */
 
-const SCORE_MAX_TIME = 350, SCORE_MAX_DATA = 250, SCORE_MAX_MISTAKES = 150, SCORE_MAX_VERIFY = 150, SCORE_MAX_GAPS = 100;
+const SCORE_MAX_TIME = 350, SCORE_MAX_DATA = 250, SCORE_MAX_MISTAKES = 150, SCORE_MAX_VERIFY = 250;
 const DATA_LOSS_CAP_HOURS = 96, MISTAKE_COST = 50;
+/* Par = a careful run's sim time (295s: 230s restores, 40s smoke tests, 25s
+   false-green repair) + 15s of thinking. Was 370/395 when three mandatory
+   injects added 60s of surcharges; since injects are caused by
+   risky restoring, so a careful run pays none. The +25s for a false green on
+   App Server/Database is kept as it was. */
+const SCORE_PAR_SECONDS = 310, SCORE_PAR_HEAVY_SECONDS = 335;
+const HEAVY_FALSE_GREENS = ["app", "database"];
+
+/* True when a snapshot was committed in this drill (a 0h snapshot also counts). */
+function snapshotCommitted() {
+  return ENGINE.log.some(e => e.type === "SNAPSHOT_SELECTED");
+}
+
+/* Least data loss an intact snapshot can give on this seed: the best possible
+   Backup choice, whatever the layout. */
+function bestIntactHours() {
+  return Math.min(...SNAPSHOTS.filter(x => x.integrity === "intact").map(x => x.dataLossHours));
+}
+
+function scorePar() {
+  return HEAVY_FALSE_GREENS.includes(VARIANT.falseGreen) ? SCORE_PAR_HEAVY_SECONDS : SCORE_PAR_SECONDS;
+}
 
 function simNow() {
   if (ENGINE.phase === "idle") return 0;
@@ -1238,35 +1495,33 @@ function simNow() {
   return Math.min(DRILL_DURATION_SECONDS, Math.max(0, wall + ENGINE.timeUsed));
 }
 
-/* True when a snapshot was committed in this drill (a 0h snapshot also counts). */
-function snapshotCommitted() {
-  return ENGINE.log.some(e => e.type === "SNAPSHOT_SELECTED");
-}
-
 function computeScore() {
   const L = ENGINE.log;
   const failed = L.filter(e => e.type === "RESTORE_FAILED").length;
+  const restored = new Set(L.filter(e => e.type === "RESTORE_SUCCEEDED").map(e => e.serviceId)).size;
   const selected = L.filter(e => e.type === "SNAPSHOT_SELECTED").pop();
-  // No committed snapshot = nothing restored from = full data loss (audit fix:
-  // never award data points for not choosing a snapshot).
+  // No committed snapshot = nothing restored from = the full cap (never award points for not choosing).
   const hours = selected ? selected.dataLossHours : DATA_LOSS_CAP_HOURS;
+  const best = bestIntactHours();
+  const par = scorePar();
   const gapsFound = new Set(L.filter(e => e.type === "INJECT_FIRED").map(e => e.gapId)).size;
   const extraSeconds = L.filter(e => e.type === "RESTORE_SUCCEEDED").reduce((a, e) => a + (e.extraSeconds || 0), 0);
   const critEvent = L.find(e => e.type === "CRITICAL_SERVICES_VERIFIED");
   const criticalVerified = !!critEvent;
+  const live = ENGINE.phase === "running";
   const tCritical = critEvent ? critEvent.simTime : null;
-  const t = tCritical ?? (ENGINE.phase === "ended" ? DRILL_DURATION_SECONDS : simNow());
-  const clamp = v => Math.max(0, Math.min(SCORE_MAX_TIME + SCORE_MAX_DATA, Math.round(v)));
-  const timePts = clamp(SCORE_MAX_TIME * (1 - t / DRILL_DURATION_SECONDS));
-  const dataPts = clamp(SCORE_MAX_DATA * (1 - hours / DATA_LOSS_CAP_HOURS));
-  const mistakePts = Math.max(0, SCORE_MAX_MISTAKES - MISTAKE_COST * failed);
-  const gapPts = Math.round(SCORE_MAX_GAPS * gapsFound / GAPS.length);
+  // Idle shows 0; a running drill shows its value so far; ended without the criticals = the whole clock.
+  const t = tCritical ?? (live ? simNow() : DRILL_DURATION_SECONDS);
+  const clampTime = v => Math.round(Math.max(0, Math.min(SCORE_MAX_TIME, v)));
+  const timePts = criticalVerified || live ? clampTime(SCORE_MAX_TIME * (1 - (Math.max(t, par) - par) / (DRILL_DURATION_SECONDS - par))) : 0;
+  const dataPts = restored && (criticalVerified || live) ? clampTime(SCORE_MAX_DATA * (1 - (hours - best) / (DATA_LOSS_CAP_HOURS - best))) : 0;
+  const mistakePts = Math.max(0, Math.round(SCORE_MAX_MISTAKES * restored / SERVICES.length - MISTAKE_COST * failed));
   const verifiedIds = [...new Set(L.filter(e => e.type === "SERVICE_VERIFIED").map(e => e.serviceId))];
   const verifyPts = Math.round(SCORE_MAX_VERIFY * verifiedIds.length / SERVICES.length);
   return {
-    total: timePts + dataPts + mistakePts + verifyPts + gapPts, // the total is exactly the component sum
-    timePts, dataPts, mistakePts, verifyPts, gapPts,
-    inputs: { failed, hours, gapsFound, extraSeconds, verifiedIds, tCritical, timeScored: t, criticalVerified, live: ENGINE.phase !== "ended" }
+    total: timePts + dataPts + mistakePts + verifyPts, // the total is exactly the component sum
+    timePts, dataPts, mistakePts, verifyPts,
+    inputs: { failed, restored, hours, best, par, gapsFound, extraSeconds, paidNow: ENGINE.injectPaidNow, verifiedIds, tCritical, timeScored: t, criticalVerified, live }
   };
 }
 
@@ -1285,10 +1540,10 @@ function computeVerdicts() {
       verdict = "FAILED"; reason = "critical service " + state + " when the drill ended";
     } else if (state) {
       verdict = "DEGRADED"; reason = "non-critical, " + state + " when the drill ended";
-    } else if (extra > 0) {
-      verdict = "DEGRADED"; reason = "verified, paid +" + extra + "s (" + list(success.paidInjects) + ")";
     } else {
-      verdict = "VERIFIED"; reason = "smoke test passed, no surcharge";
+      // M2: a paid surcharge is a cost, not a state of the service: it is reported, not punished twice.
+      verdict = "VERIFIED";
+      reason = "smoke test passed" + (extra > 0 ? "; +" + extra + "s paid for " + list(success.paidInjects) : "");
     }
     return { serviceId: svc.id, name: svc.name, critical: svc.critical, status, verdict, reason };
   });
@@ -1303,6 +1558,10 @@ function finishDrill(reason) {
   }
   ENGINE.phase = "ended";
   clearInterval(timerHandle);
+  // M7: nothing on screen may keep saying the drill runs.
+  document.body.dataset.phase = "ended";
+  document.getElementById("startBtn").textContent = "Drill finished";
+  setGraphMsg("Drill finished. Final score " + computeScore().total + " / 1000 — see the result below.", "ok");
   if (reason === "timeout") logEvent("DRILL_ENDED", "system", "Clock reached 00:00.");
   const score = computeScore();
   logEvent("DRILL_FINISHED", "system",
@@ -1329,20 +1588,39 @@ function spread(index, count) {
   return (index - (count - 1) / 2) * 18;
 }
 
+/* M7/B9: both places that say how many services are down are refreshed together. */
 function renderDownCount() {
-  document.getElementById("downCount").textContent = downSummary() + " services down";
+  document.getElementById("downCount").textContent = downSummary() + " out of order";
+  const fact = document.getElementById("factDown");
+  if (fact) fact.textContent = downSummary();
+}
+
+/* Status words on the cards. Colour only ever marks the state. */
+const CARD_LABEL = { down: "● OUT OF ORDER", unverified: "● STARTED · NOT TESTED", "smoke-failed": "● SMOKE FAILED", verified: "● BACK IN SERVICE" };
+
+/* The next click and what it costs, written on the card (H4). */
+function cardAction(svc, status) {
+  if (status === "down") return "Restore " + RESTORE_SECONDS[svc.id] + "s";
+  if (status === "unverified") return "Test " + SMOKE_TEST_SECONDS + "s";
+  if (status === "smoke-failed") return "Repair " + SMOKE_REPAIR_SECONDS + "s";
+  return "Test passed";
 }
 
 function renderGraph() {
   const svg = document.getElementById("graphSvg");
-  const W = 150, H = 78, GX = 48, GY = 38, PAD = 8;
+  // W keeps the six columns inside a 1280px page at scale >= 1 (18px/14px text stays 18px/14px).
+  const W = 180, H = 106, GX = 28, GY = 20, PAD = 8;
+  // B5/M6: keyboard focus returns to the same card after the graph is rebuilt.
+  const hadFocus = document.activeElement && document.activeElement.getAttribute
+    ? document.activeElement.getAttribute("data-svc") : null;
   const pos = id => {
     const [c, r] = SERVICE_LAYOUT[id];
     return { x: PAD + c * (W + GX), y: PAD + r * (H + GY), w: W, h: H };
   };
   const cols = Math.max(...Object.values(SERVICE_LAYOUT).map(p => p[0])) + 1;
   const rows = Math.max(...Object.values(SERVICE_LAYOUT).map(p => p[1])) + 1;
-  svg.setAttribute("viewBox", "0 0 " + (PAD + cols * W + (cols - 1) * GX) + " " + (PAD + rows * H + (rows - 1) * GY));
+  // PAD on every side, the bottom included: the last row's border is not clipped (A6-5).
+  svg.setAttribute("viewBox", "0 0 " + (PAD * 2 + cols * W + (cols - 1) * GX) + " " + (PAD * 2 + rows * H + (rows - 1) * GY));
   svg.replaceChildren();
 
   const defs = el("defs");
@@ -1358,7 +1636,7 @@ function renderGraph() {
       const a = pos(depId), b = pos(target.id);
       const x1 = a.x + a.w, y1 = a.y + a.h / 2 + spread(i, target.deps.length);
       const x2 = b.x, y2 = b.y + b.h / 2 + spread(i, target.deps.length);
-      const bend = Math.max(30, (x2 - x1) * 0.5);
+      const bend = Math.max(14, (x2 - x1) * 0.5);
       svg.appendChild(el("path", {
         class: "edge", "marker-end": "url(#arrow)",
         d: "M" + x1 + "," + y1 + " C" + (x1 + bend) + "," + y1 + " " + (x2 - bend) + "," + y2 + " " + x2 + "," + y2
@@ -1371,25 +1649,26 @@ function renderGraph() {
     const p = pos(s.id);
     const status = ENGINE.serviceStatus[s.id];
     const classes = ["card", status];
-    // Status line stays short; the hint line says what the next click does.
-    const label = { down: "● DOWN", unverified: "● UNVERIFIED", "smoke-failed": "● SMOKE FAILED", verified: "● VERIFIED" }[status];
-    const hint = { down: "click to restore", unverified: "restored · click to smoke-test (5s)",
-      "smoke-failed": "click to repair (20s)", verified: "smoke test passed" }[status];
     if (ENGINE.blockedDeps.includes(s.id)) classes.push("blocked");
-    const g = el("g", { class: classes.join(" "), role: "button", tabindex: "0",
-      "aria-label": s.name + ": " + label.slice(2) + ", " + hint });
+    const label = CARD_LABEL[status];
+    const action = cardAction(s, status);
+    const g = el("g", { class: classes.join(" "), role: "button", tabindex: "0", "data-svc": s.id,
+      "aria-label": s.name + (s.critical ? ", critical," : "") + ": " + label.slice(2) + ". Next click: " + action });
     g.appendChild(el("rect", { x: p.x, y: p.y, width: p.w, height: p.h }));
-    g.appendChild(el("text", { x: p.x + 12, y: p.y + 22, class: "name" }, s.name));
-    g.appendChild(el("text", { x: p.x + 10, y: p.y + 40, class: "sub" },
-      "needs " + (s.deps.length ? s.deps.join(", ") : "nothing")));
-    g.appendChild(el("text", { x: p.x + 10, y: p.y + 57, class: "status" },
-      label));
-    g.appendChild(el("text", { x: p.x + 10, y: p.y + 73, class: "hint" }, hint));
+    g.appendChild(el("text", { x: p.x + 10, y: p.y + 25, class: "name" }, s.name));
+    g.appendChild(el("text", { x: p.x + 10, y: p.y + 48, class: "status" }, label));
+    // Action and CRITICAL each have their own row: SMOKE FAILED can never run into CRITICAL (B7/H4).
+    g.appendChild(el("rect", { x: p.x + 10, y: p.y + 58, width: 118, height: 24, rx: 6, class: "act-bg" }));
+    g.appendChild(el("text", { x: p.x + 16, y: p.y + 75, class: "act" }, action));
     g.addEventListener("click", () => clickService(s.id));
     g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clickService(s.id); } });
-    if (s.critical) g.appendChild(el("text", { x: p.x + p.w - 10, y: p.y + 57, class: "crit", "text-anchor": "end" }, "CRITICAL"));
+    if (s.critical) g.appendChild(el("text", { x: p.x + 10, y: p.y + 98, class: "crit" }, "CRITICAL"));
     svg.appendChild(g);
   });
+  if (hadFocus) {
+    const again = svg.querySelector('[data-svc="' + hadFocus + '"]');
+    if (again) again.focus({ preventScroll: true });
+  }
 }
 
 function renderSnapshots() {
@@ -1397,19 +1676,20 @@ function renderSnapshots() {
   host.replaceChildren();
   SNAPSHOTS.forEach(s => {
     const state = ENGINE.snapshots[s.id];
-    const shown = state === "unusable" ? s.integrity : s.reportedIntegrity;
-    const pill = state === "unusable" ? (s.integrity === "poisoned" ? "poisoned" : "corrupted") : shown;
-    const pillText = state === "unusable" ? pill.toUpperCase() + " · QUARANTINED"
-      : state === "selected" ? "INTACT · RESTORE SOURCE" : pill.toUpperCase();
-    const buttonLabel = state === "unusable" ? "Quarantined" : state === "selected" ? "Selected" : "Select";
+    // C2: before verification every card shows the same UNVERIFIED pill + raw evidence.
+    const pill = state === "unusable" ? s.integrity : "unverified";
+    const pillText = state === "unusable" ? s.integrity.toUpperCase() + " · QUARANTINED"
+      : state === "selected" ? "VERIFIED INTACT · RESTORE SOURCE" : "UNVERIFIED";
+    const locked = ENGINE.sourceLocked && state === "open";
+    const buttonLabel = state === "unusable" ? "Quarantined" : state === "selected" ? "Selected" : locked ? "Locked" : "Select";
     const card = document.createElement("div");
-    card.className = "snapshot " + state;
+    card.className = "snapshot " + state + (locked ? " locked" : "");
     card.innerHTML =
-      '<div class="top"><span class="when">' + s.takenAt + '</span>' +
-      '<span class="pill ' + pill + '">' + pillText + '</span></div>' +
-      '<div class="field"><span>Data lost if you roll back to this</span><span class="loss">' + s.dataLostIfUsed + "</span></div>" +
-      '<div class="field evidence"><span>Evidence</span>' + s.evidence + "</div>" +
-      '<button class="snap-btn" data-snap="' + s.id + '"' + (state === "unusable" ? " disabled" : "") + '>' + buttonLabel + "</button>";
+      '<div class="top"><span class="when">' + esc(s.takenAt) + '</span>' +
+      '<span class="pill ' + pill + '">' + esc(pillText) + '</span></div>' +
+      '<div class="field"><span>Data lost if you roll back to this</span><span class="loss">' + esc(s.dataLostIfUsed) + "</span></div>" +
+      '<div class="field evidence"><span>Evidence</span>' + esc(s.evidence) + "</div>" +
+      '<button class="snap-btn" data-snap="' + s.id + '"' + (state === "unusable" || locked ? " disabled" : "") + '>' + buttonLabel + "</button>";
     host.appendChild(card);
   });
 }
@@ -1439,40 +1719,44 @@ function renderLog() {
 /* scoreEvidence(): one proof line per component, each derived from this run's
    event log (nothing static). */
 const COMPONENTS = [
-  { key: "timePts", label: "Time to critical", max: SCORE_MAX_TIME,
-    formula: "350 × (1 − t / 600), t = sim seconds until all critical services are verified",
-    value: s => s.inputs.criticalVerified ? "critical verified at " + fmt(s.inputs.tCritical) : s.inputs.live ? "not yet · elapsed " + fmt(s.inputs.timeScored) : "never reached",
+  { key: "timePts", label: "Time to live", max: SCORE_MAX_TIME,
+    formula: () => "350 × (1 − (t − par) / (600 − par)), at least 0 · t = sim seconds until all critical services are verified · par = " + scorePar() + "s" +
+      (scorePar() === SCORE_PAR_HEAVY_SECONDS ? " (false green on App Server or Database)" : ""),
+    value: s => s.inputs.criticalVerified ? "critical verified at T+" + fmt(s.inputs.tCritical) + " (par " + fmt(s.inputs.par) + ")"
+      : s.inputs.live ? "not yet · elapsed T+" + fmt(s.inputs.timeScored) : "never verified · 0 pts",
     evidence: s => {
       const L = ENGINE.log;
       if (s.inputs.criticalVerified) {
         const last = L.filter(e => e.type === "SERVICE_VERIFIED" && criticalServices().includes(e.serviceId)).pop();
-        return "Critical services verified at T+" + Math.round(s.inputs.tCritical) + "s (" + nameOf(last.serviceId) + " last)";
+        return "Critical services verified at T+" + Math.round(s.inputs.tCritical) + "s (" + nameOf(last.serviceId) + " last), par " + s.inputs.par + "s";
       }
       const pending = criticalServices().filter(id => !isVerified(id));
       return s.inputs.live
-        ? "Critical services not verified yet · elapsed " + fmt(s.inputs.timeScored) + (pending.length ? " · waiting on " + list(pending.map(nameOf)) : "")
+        ? "Critical services not verified yet · elapsed T+" + fmt(s.inputs.timeScored) + (pending.length ? " · waiting on " + list(pending.map(nameOf)) : "")
         : "Critical services were never verified by the end: " + list(pending.map(nameOf)) + " left unverified";
     } },
-  { key: "dataPts", label: "Data lost", max: SCORE_MAX_DATA,
-    formula: "250 × (1 − h / 96), h = hours of orders lost by the committed snapshot",
-    value: s => !snapshotCommitted() ? "no snapshot committed (0 pts)" : "~" + s.inputs.hours + "h of orders",
+  { key: "dataPts", label: "Backup choice", max: SCORE_MAX_DATA,
+    formula: () => "250 × (1 − (h − best) / (96 − best)) · h = hours of orders lost by the committed snapshot · best intact snapshot = " + bestIntactHours() + "h",
+    value: s => !snapshotCommitted() ? (s.inputs.live ? "no snapshot committed yet" : "no snapshot committed · 0 pts")
+      : "~" + s.inputs.hours + "h of orders (best intact " + s.inputs.best + "h)",
     evidence: s => {
       const L = ENGINE.log;
       const sel = L.filter(e => e.type === "SNAPSHOT_SELECTED").pop();
-      return sel ? "Committed snapshot " + snapshotById(sel.snapshotId).takenAt + " · ~" + sel.dataLossHours + "h of orders lost" : "No snapshot committed";
+      return sel ? "Committed snapshot " + snapshotById(sel.snapshotId).takenAt + " · ~" + sel.dataLossHours + "h of orders lost · least possible on this seed " + s.inputs.best + "h" : "No snapshot committed";
     } },
-  { key: "mistakePts", label: "Order mistakes", max: SCORE_MAX_MISTAKES,
-    formula: "150 − 50 × failed restores (dependencies missing)",
-    value: s => s.inputs.failed + " failed restore" + (s.inputs.failed === 1 ? "" : "s"),
+  { key: "mistakePts", label: "Restore order", max: SCORE_MAX_MISTAKES,
+    formula: () => "150 × services restored / " + SERVICES.length + " − 50 × failed restores (dependencies missing), at least 0",
+    value: s => s.inputs.restored + " of " + SERVICES.length + " restored · " + s.inputs.failed + " failed restore" + (s.inputs.failed === 1 ? "" : "s"),
     evidence: s => {
       const L = ENGINE.log;
       const first = L.find(e => e.type === "RESTORE_FAILED");
-      if (!first) return "No order mistakes";
-      const more = s.inputs.failed - 1;
-      return nameOf(first.serviceId) + " failed " + L.filter(e => e.type === "RESTORE_FAILED" && e.serviceId === first.serviceId).length + "×: " + list(first.missingDeps.map(nameOf)) + " still down −" +
-        RESTORE_PENALTY_SECONDS + "s" + (more > 0 ? " (+" + more + " more failed attempt" + (more === 1 ? "" : "s") + ")" : "");
-    } },  { key: "verifyPts", label: "Verification", max: SCORE_MAX_VERIFY,
-    formula: "150 × services with a passed smoke test / " + SERVICES.length,
+      if (!first) return s.inputs.restored + "/" + SERVICES.length + " services restored · no order mistakes";
+      return s.inputs.restored + "/" + SERVICES.length + " services restored · " + nameOf(first.serviceId) + " failed " +
+        L.filter(e => e.type === "RESTORE_FAILED" && e.serviceId === first.serviceId).length + "×: " + list(first.missingDeps.map(nameOf)) + " not up −" +
+        RESTORE_PENALTY_SECONDS + "s" + (s.inputs.failed > 1 ? " (+" + (s.inputs.failed - 1) + " more failed attempt" + (s.inputs.failed === 2 ? "" : "s") + ")" : "");
+    } },
+  { key: "verifyPts", label: "Proven working", max: SCORE_MAX_VERIFY,
+    formula: () => "250 × services with a passed smoke test / " + SERVICES.length,
     value: s => s.inputs.verifiedIds.length + " of " + SERVICES.length + " verified",
     evidence: s => {
       const L = ENGINE.log;
@@ -1481,22 +1765,13 @@ const COMPONENTS = [
       const failedFirst = SERVICES.filter(x => L.some(e => e.type === "SMOKE_TEST_FAILED" && e.serviceId === x.id));
       if (failedFirst.length) extras.push(list(failedFirst.map(x => x.name)) + " failed " + (failedFirst.length === 1 ? "its" : "their") + " first smoke test" +
         (failedFirst.every(x => isVerified(x.id)) ? " and was repaired" : " and was not fully repaired"));
-      const left = SERVICES.filter(x => ENGINE.serviceStatus[x.id] === "unverified" || ENGINE.serviceStatus[x.id] === "smoke-failed");
-      if (left.length) extras.push("left " + list(left.map(x => x.name + " (" + (ENGINE.serviceStatus[x.id] === "unverified" ? "unverified" : "smoke-failed") + ")")));
+      const left = SERVICES.filter(x => !isVerified(x.id));
+      if (left.length) extras.push("not verified: " + list(left.map(x => x.name + " (" + (ENGINE.serviceStatus[x.id] === "unverified" ? "unverified" : ENGINE.serviceStatus[x.id] === "smoke-failed" ? "smoke-failed" : "down") + ")")));
       return out + (extras.length ? "; " + extras.join("; ") : "");
-    } },
-  { key: "gapPts", label: "Gaps found", max: SCORE_MAX_GAPS,
-    formula: "100 × gaps exposed by injects / " + GAPS.length + " planted (a bonus, never a penalty)",
-    value: s => s.inputs.gapsFound + " of " + GAPS.length,
-    evidence: s => {
-      const L = ENGINE.log;
-      const ids = [...new Set(L.filter(e => e.type === "INJECT_FIRED").map(e => e.gapId))];
-      if (!ids.length) return "No injects fired · 0 of " + GAPS.length + " planted gaps exposed";
-      return ids.length + "/" + GAPS.length + " planted gaps exposed: " + list(ids.map(id => gapById(id).title));
     } }
 ];
 
-/* { key: evidence line } straight from the log. */
+
 function scoreEvidence() {
   const s = computeScore();
   const L = ENGINE.log;
@@ -1507,7 +1782,9 @@ function scoreEvidence() {
 
 function renderScore() {
   const s = computeScore();
-  document.getElementById("scoreTotal").textContent = String(s.total).padStart(3, "0");
+  document.body.dataset.phase = ENGINE.phase;
+  // B4: before Start there is no score to show, so the bar shows a dash.
+  document.getElementById("scoreTotal").textContent = ENGINE.phase === "idle" ? "—" : String(s.total);
   document.getElementById("scoreNote").textContent = ENGINE.phase === "ended"
     ? "final score, computed from the event log" : "live score, computed from the event log";
   COMPONENTS.forEach(c => {
@@ -1519,23 +1796,49 @@ function renderScore() {
   finishBtn.disabled = !(ENGINE.phase === "running" && ENGINE.criticalVerifiedLogged);
 }
 
+/* The one decision that cost this run the most: read from the log, in seconds
+   of simulated time and the points they carry. Ties go to the earliest event. */
+function costliestDecision() {
+  const L = ENGINE.log;
+  const failedBy = {};
+  L.filter(e => e.type === "RESTORE_FAILED").forEach(e => { (failedBy[e.serviceId] ||= []).push(e); });
+  const items = [];
+  Object.keys(failedBy).forEach(id => {
+    const n = failedBy[id].length, missed = [...new Set(failedBy[id].flatMap(e => e.missingDeps))].map(nameOf);
+    items.push({ seconds: n * RESTORE_PENALTY_SECONDS, points: n * MISTAKE_COST, at: failedBy[id][0].simTime,
+      text: "Restoring " + nameOf(id) + " before " + list(missed) + (n > 1 ? " (" + n + "×)" : "") + " — wasted " + n * RESTORE_PENALTY_SECONDS + "s, −" + n * MISTAKE_COST + " points" });
+  });
+  L.filter(e => e.type === "SNAPSHOT_VERIFICATION_FAILED").forEach(e => items.push({ seconds: SNAPSHOT_VERIFY_SECONDS, points: 0, at: e.simTime,
+    text: "Trying the " + snapshotById(e.snapshotId).takenAt.slice(0, 10) + " snapshot before reading its evidence — " + SNAPSHOT_VERIFY_SECONDS + "s" }));
+  L.filter(e => e.type === "INJECT_CHOICE" && e.choice === "defer").forEach(e => items.push({ seconds: 0, points: 0, at: e.simTime, text: null }));
+  L.filter(e => e.type === "RESTORE_SUCCEEDED" && e.extraSeconds > 0).forEach(e => items.push({ seconds: e.extraSeconds, points: 0, at: e.simTime,
+    text: "Deferring " + list(e.paidInjects.map(x => x.replace(" (deferred)", ""))) + " — paid +" + e.extraSeconds + "s on " + nameOf(e.serviceId) }));
+  L.filter(e => e.type === "SMOKE_TEST_FAILED").forEach(e => items.push({ seconds: SMOKE_REPAIR_SECONDS + SMOKE_TEST_SECONDS, points: 0, at: e.simTime,
+    text: nameOf(e.serviceId) + " came back green but failed its smoke test — " + (SMOKE_REPAIR_SECONDS + SMOKE_TEST_SECONDS) + "s to repair and retest" }));
+  if (!items.length) return { text: "None: no wasted seconds in this run.", seconds: 0, points: 0 };
+  items.sort((a, b) => b.points - a.points || b.seconds - a.seconds || a.at - b.at);
+  const top = items[0];
+  return { text: top.text, seconds: top.seconds, points: top.points, count: items.length };
+}
+
 function renderFinal(score) {
   const panel = document.getElementById("results");
   panel.hidden = false;
   const v = score.inputs;
   const ev = scoreEvidence();
-  const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   document.getElementById("finalTotal").textContent = score.total + " / 1000";
+  document.getElementById("finalCost").textContent = costliestDecision().text;
   document.getElementById("finalBreakdown").innerHTML = COMPONENTS.map(c =>
-    '<div class="frow"><div><b>' + c.label + '</b><span class="fwhy">' + c.formula + '</span></div>' +
+    '<div class="frow"><div><b>' + c.label + '</b><span class="fwhy">' + esc(c.formula()) + '</span></div>' +
     '<div class="fmid">' + esc(ev[c.key]) + "</div><b>" + score[c.key] + " / " + c.max + "</b></div>").join("") +
-    '<div class="frow sum"><div><b>Total</b><span class="fwhy">Sum of the five components</span></div><div class="fmid"></div><b>' + score.total + " / 1000</b></div>";
+    '<div class="frow sum"><div><b>Total</b><span class="fwhy">Sum of the four components</span></div><div class="fmid"></div><b>' + score.total + " / 1000</b></div>";
   document.getElementById("finalStats").innerHTML =
     "<div><span>Time to critical services verified</span><b>" + (v.criticalVerified ? fmt(v.tCritical) : "never reached") + "</b></div>" +
-    "<div><span>Data lost</span><b>" + (v.hours ? "~" + v.hours + "h of orders" : "none recorded") + "</b></div>" +
+    "<div><span>Hours lost (least possible " + v.best + "h)</span><b>" + (snapshotCommitted() ? "~" + v.hours + "h of orders" : "no snapshot committed") + "</b></div>" +
+    "<div><span>Services restored</span><b>" + v.restored + " of " + SERVICES.length + "</b></div>" +
     "<div><span>Failed restores</span><b>" + v.failed + "</b></div>" +
-    "<div><span>Gaps found</span><b>" + v.gapsFound + " of " + GAPS.length + "</b></div>" +
-    "<div><span>Inject surcharges paid</span><b>+" + v.extraSeconds + "s</b></div>";
+    "<div><span>Gaps found (not scored; at most " + MAX_REACHABLE_GAPS + " of " + GAPS.length + " can appear in one run)</span><b>" + v.gapsFound + "</b></div>" +
+    "<div><span>Inject cost paid (deferred + now)</span><b>+" + (v.extraSeconds + v.paidNow) + "s</b></div>";
   document.getElementById("verdictBody").innerHTML = computeVerdicts().map(x =>
     "<tr><td>" + x.name + (x.critical ? ' <span class="pill crit">CRITICAL</span>' : "") + "</td>" +
     '<td><span class="pill v-' + x.verdict.toLowerCase() + '">' + x.verdict + "</span></td><td>" + x.reason + "</td></tr>").join("");
@@ -1551,7 +1854,13 @@ function renderFinal(score) {
    replace the displayed narrative, and only with a validated string.
    ========================================================================== */
 
-const AI_DEBRIEF_TIMEOUT_MS = 8000, AI_DEBRIEF_MIN_CHARS = 50, AI_DEBRIEF_MAX_CHARS = 4000;
+/* 60 s: a local model needs seconds, not milliseconds, to write a short
+   debrief (the old 8 s was measured for a remote hook). The template is on
+   screen the whole time and "Skip" aborts the wait, so a slow model only costs
+   the player patience, never the result screen. */
+const AI_DEBRIEF_TIMEOUT_MS = 60000, AI_DEBRIEF_MIN_CHARS = 50, AI_DEBRIEF_MAX_CHARS = 4000;
+const AI_SOURCE_HOOK = "external hook window.FIRE_DRILL_DEBRIEF_AI";
+const AI_SOURCE_DEVICE = "on-device model, Chrome Prompt API";
 
 const STANDING_ITEMS = {
   verifyManifest: "Verify the snapshot manifest and checksums before every restore, and quarantine any snapshot that fails.",
@@ -1645,7 +1954,6 @@ function hypReport(d) {
 
 function renderDebrief() {
   const d = buildDebrief();
-  const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const host = document.getElementById("debriefBody");
   host.className = "debrief";
   host.innerHTML =
@@ -1655,7 +1963,7 @@ function renderDebrief() {
       : '<p class="none">Nothing slowed this run down.</p>') +
     "<ul>" + debriefLines(d).map(x => '<li class="none">' + esc(x) + "</li>").join("") + "</ul>" +
     (hypReport(d) ? "<h4>Opening hypothesis vs reality</h4><ul>" + hypReport(d).lines.map(x => "<li>" + esc(x) + "</li>").join("") + "</ul>" : "") +
-    "<h4>Gaps found (" + d.gaps.length + " of " + GAPS.length + " planted)</h4>" +
+    "<h4>Gaps found (" + d.gaps.length + "; " + GAPS.length + " are planted, at most " + MAX_REACHABLE_GAPS + " can appear in one run)</h4>" +
     (d.gaps.length
       ? "<ul>" + d.gaps.map(g => "<li><b>" + esc(g.title) + "</b> — " + esc(g.detail) + '<br><span class="gap-rem">Fix: ' + esc(g.remediation) + "</span></li>").join("") + "</ul>"
       : '<p class="none">No gaps were exposed in this run.</p>') +
@@ -1675,31 +1983,205 @@ function validateDebriefReply(reply) {
   return { ok: true, text };
 }
 
-function requestAiDebrief() {
-  const ai = typeof window !== "undefined" ? window.FIRE_DRILL_DEBRIEF_AI : undefined;
-  if (typeof ai !== "function") return;
+/* ---- On-device debrief (Chrome Prompt API, window.LanguageModel) ----
+   Nothing is downloaded or created at page load: detection only reads
+   availability(). A model is created after the player's click on the enable
+   button, and only then can a debrief be requested. */
+
+const AI = { availability: "unchecked", session: null, status: "idle", progress: null, error: null, debrief: null };
+
+function languageModel() {
+  return typeof LanguageModel !== "undefined" && LanguageModel ? LanguageModel
+    : (typeof window !== "undefined" && window.LanguageModel) || null;
+}
+
+function makeAbort() {
+  return typeof AbortController !== "undefined" ? new AbortController() : { signal: undefined, abort() {} };
+}
+
+async function detectAiDebrief() {
+  const lm = languageModel();
+  try {
+    AI.availability = !lm || typeof lm.availability !== "function" ? "unsupported"
+      : await lm.availability(AI_OPTIONS);
+  } catch (err) {
+    AI.availability = "unsupported";
+  }
+  if (!["available", "downloadable", "downloading", "unavailable"].includes(AI.availability)) AI.availability = "unsupported";
+  renderAiStatus();
+}
+
+/* Passed to availability() and create() alike: the Prompt API requires the same
+   expected inputs/outputs in both calls. */
+const AI_OPTIONS = {
+  expectedInputs: [{ type: "text", languages: ["en"] }],
+  expectedOutputs: [{ type: "text", languages: ["en"] }]
+};
+
+const AI_PRIVACY = "The model runs on this device; the event log is not sent to any server.";
+
+function renderAiStatus() {
+  const btn = document.getElementById("aiEnableBtn");
+  const note = document.getElementById("aiStatus");
+  const a = AI.availability, st = AI.status;
+  let text = null, label = null;
+  if (a === "unsupported") text = "AI debrief is not available in this browser (no Chrome Prompt API, window.LanguageModel). The template debrief is used.";
+  else if (a === "unavailable") text = "AI debrief: the on-device model is unavailable on this device. The template debrief is used.";
+  else if (st === "creating") text = "Preparing the on-device model" + (AI.progress != null ? " (download " + Math.round(AI.progress * 100) + "%)" : "") + "… " + AI_PRIVACY;
+  else if (st === "error") text = "AI debrief could not start (" + AI.error + "). The template debrief is used.";
+  else if (st === "ready") text = "On-device model ready: the AI debrief is requested when the drill ends. " + AI_PRIVACY;
+  else if (st === "cancelled") { text = "Model download cancelled. " + AI_PRIVACY; }
+  else if (a === "downloadable") { label = "Download on-device AI debrief model"; text = "Optional: downloads the browser's local model (several GB) and writes a debrief at the end. " + AI_PRIVACY; }
+  else if (a === "downloading") { label = "Download on-device AI debrief model (in progress)"; text = "The model download can be resumed. " + AI_PRIVACY; }
+  else if (a === "available") { label = "Enable on-device AI debrief"; text = "Optional: uses the browser's on-device model to write a debrief at the end. " + AI_PRIVACY; }
+  if (label) { btn.textContent = label; btn.hidden = false; } else btn.hidden = true;
+  note.textContent = text || "";
+}
+
+/* User gesture only (button click): creates the session, downloading the model
+   with visible progress when needed. */
+async function enableAiDebrief() {
+  const lm = languageModel();
+  if (!lm || AI.availability === "unsupported" || AI.availability === "unavailable") {
+    AI.status = "idle";
+    renderAiStatus();
+    return;
+  }
+  if (st_AICreating()) return;
+  AI.status = "creating"; AI.error = null; AI.progress = null;
+  const ctl = makeAbort();
+  AI.abort = ctl;
+  renderAiStatus();
+  // The API hands the callback an event target: monitor(m => m.addEventListener(...)).
+  const monitor = m => m.addEventListener("downloadprogress", e => {
+    if (typeof e.loaded === "number") { AI.progress = e.loaded; renderAiStatus(); }
+  });
+  try {
+    AI.session = await lm.create({ monitor, signal: ctl.signal, ...AI_OPTIONS });
+    AI.status = "ready";
+  } catch (err) {
+    AI.session = null;
+    AI.status = err && err.name === "AbortError" ? "cancelled" : "error";
+    AI.error = String((err && err.message) || err);
+  }
+  renderAiStatus();
+  if (AI.status === "ready" && ENGINE.phase === "ended") requestAiDebrief();
+}
+function st_AICreating() { return AI.status === "creating"; }
+
+/* The run summary sent to the model: real events of this run only. */
+function buildAiDebriefPrompt() {
+  const score = computeScore();
+  const lines = ENGINE.log.filter(e => e.type !== "AI_DEBRIEF").map(e =>
+    "T+" + fmt(e.simTime) + " " + e.type + " (" + e.actor + "): " + e.detail);
+  return "You review an incident-restore drill. Everything below is a simulated exercise.\n" +
+    "EVENT LOG OF THIS RUN:\n" + lines.join("\n") + "\n" +
+    "SCORE OUT OF 1000: " + score.total + " (time to live " + score.timePts + "/350, backup choice " + score.dataPts +
+    "/250 with " + score.inputs.hours + "h of orders lost, restore order " + score.mistakePts + "/150, proven working " + score.verifyPts + "/250).\n" +
+    "Write a debrief of at most 180 words in plain text. Quote at least two specific events from the log above by name, " +
+    "name the single most expensive decision of this run with its cost, and give one concrete improvement. " +
+    "Do not invent events that are not in the log.";
+}
+
+function aiSourceLabel(source) {
+  return "AI debrief (" + source + ")";
+}
+
+function renderAiDebrief() {
+  const box = document.getElementById("aiDebriefBox");
+  const skip = document.getElementById("aiSkipBtn");
   const label = document.getElementById("debriefSource");
-  const payload = {
-    log: ENGINE.log.map(e => ({ simTime: e.simTime, type: e.type, actor: e.actor, detail: e.detail })),
-    score: computeScore(),
-    verdicts: computeVerdicts(),
-    gapsFound: buildDebrief().gaps.map(g => ({ id: g.id, title: g.title }))
+  const d = AI.debrief;
+  skip.hidden = !d || d.state !== "writing";
+  box.hidden = !d;
+  box.replaceChildren();
+  if (!d) return;
+  const head = document.createElement("div");
+  head.className = "ai-head";
+  const body = document.createElement("div");
+  body.className = "ai-text";
+  if (d.state === "writing") {
+    head.textContent = aiSourceLabel(d.source) + " — model is writing… (up to " + Math.round(AI_DEBRIEF_TIMEOUT_MS / 1000) + " s, the template below is already complete)";
+    body.textContent = "";
+  } else if (d.state === "shown") {
+    head.textContent = aiSourceLabel(d.source);
+    body.textContent = d.text;
+    label.textContent = "Debrief: AI-written (" + d.source + ") · template from the event log kept below";
+  } else {
+    head.textContent = aiSourceLabel(d.source) + " not shown: " + d.error + ". The template debrief below is used.";
+    body.remove();
+  }
+  box.append(head);
+  if (body.textContent || d.state === "writing") box.append(body);
+}
+
+function skipAiDebrief() {
+  if (AI.debrief && AI.debrief.state === "writing" && AI.debrief.abort) { AI.debrief.skipped = true; AI.debrief.abort.abort(); }
+}
+
+/* After the drill: the template is already rendered; this can only add a
+   separate, labelled AI text above it. Sources, in order: the external hook
+   window.FIRE_DRILL_DEBRIEF_AI, then the on-device session created by click. */
+/* The on-device session is single-use: released once the debrief is settled. */
+function destroyAiSession() {
+  const session = AI.session;
+  AI.session = null;
+  AI.status = "idle";
+  if (session && typeof session.destroy === "function") {
+    try { session.destroy(); } catch (err) { /* already released */ }
+  }
+  renderAiStatus();
+}
+
+function requestAiDebrief() {
+  const hook = typeof window !== "undefined" ? window.FIRE_DRILL_DEBRIEF_AI : undefined;
+  let source = null, start = null;
+  if (typeof hook === "function") {
+    source = AI_SOURCE_HOOK;
+    const payload = {
+      log: ENGINE.log.filter(e => e.type !== "AI_DEBRIEF").map(e => ({ simTime: e.simTime, type: e.type, actor: e.actor, detail: e.detail })),
+      score: computeScore(), verdicts: computeVerdicts(),
+      gapsFound: buildDebrief().gaps.map(g => ({ id: g.id, title: g.title }))
+    };
+    start = () => hook(payload);
+  } else if (AI.session) {
+    source = AI_SOURCE_DEVICE;
+    start = signal => AI.session.prompt(buildAiDebriefPrompt(), signal ? { signal } : undefined);
+  } else {
+    // Honest: no source, the template stays and the status line says why.
+    renderAiStatus();
+    return;
+  }
+  const ctl = makeAbort();
+  AI.debrief = { state: "writing", source, abort: ctl };
+  renderAiDebrief();
+  let settled = false, timer = null;
+  const done = (state, text, error) => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    if (source === AI_SOURCE_DEVICE) destroyAiSession();
+    AI.debrief = { state, source, text: text || null, error: error || null };
+    logEvent("AI_DEBRIEF", state === "shown" ? "AI" : "system",
+      state === "shown" ? "AI debrief shown (" + source + ", " + text.length + " chars)."
+        : "AI debrief not shown (" + source + "): " + error + ". Template debrief kept.");
+    renderAiDebrief();
   };
+  const fail = err => {
+    const name = err && err.name;
+    done(name === "AbortError" ? (AI.debrief && AI.debrief.skipped ? "skipped" : "timeout") : "error", null,
+      name === "AbortError" ? (AI.debrief && AI.debrief.skipped ? "skipped by the player" : "no reply within " + AI_DEBRIEF_TIMEOUT_MS / 1000 + " s")
+        : String((err && err.message) || err));
+  };
+  timer = setTimeout(() => { try { ctl.abort(); } catch (err) { /* nothing to abort */ } fail({ name: "AbortError" }); }, AI_DEBRIEF_TIMEOUT_MS);
   let reply;
-  try { reply = Promise.resolve(ai(payload)); } catch (err) { return; }
-  const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("AI debrief timeout")), AI_DEBRIEF_TIMEOUT_MS));
-  Promise.race([reply, timeout])
+  try { reply = start(ctl.signal); } catch (err) { fail(err); return; }
+  Promise.resolve(reply)
     .then(r => {
       const v = validateDebriefReply(r);
-      if (!v.ok) return;
-      const host = document.getElementById("debriefBody");
-      const div = document.createElement("div");
-      div.className = "ai-text";
-      div.textContent = v.text;
-      host.prepend(div);
-      label.textContent = "Debrief: AI-written from event log (template kept below)";
-    })
-    .catch(() => { /* keep the template */ });
+      if (v.ok) done("shown", v.text);
+      else done("invalid", null, v.error);
+    }, fail);
 }
 
 /* Pure: the markdown checklist for this run. */
@@ -1715,20 +2197,21 @@ function buildChecklistMarkdown() {
   md.push("> Simulated scenario — all data is fictional. Generated " + new Date().toISOString() + ". Seed: " + SEED + " (same seed, same run).");
   md.push("");
   md.push("## Result");
-  md.push("- Final score: " + score.total + " / 1000 (time to critical verified " + score.timePts + "/" + SCORE_MAX_TIME +
-    ", data lost " + score.dataPts + "/" + SCORE_MAX_DATA + ", order mistakes " + score.mistakePts + "/" + SCORE_MAX_MISTAKES +
-    ", verification " + score.verifyPts + "/" + SCORE_MAX_VERIFY + ", gaps found " + score.gapPts + "/" + SCORE_MAX_GAPS + ")");
+  md.push("- Final score: " + score.total + " / 1000 (time to live " + score.timePts + "/" + SCORE_MAX_TIME +
+    ", backup choice " + score.dataPts + "/" + SCORE_MAX_DATA + ", restore order " + score.mistakePts + "/" + SCORE_MAX_MISTAKES +
+    ", proven working " + score.verifyPts + "/" + SCORE_MAX_VERIFY + "). Gaps found are listed in the debrief, not scored.");
   md.push("");
   md.push("## Score components");
   const ev = scoreEvidence();
-  COMPONENTS.forEach(c => md.push("- " + c.label + " " + score[c.key] + "/" + c.max + " — " + ev[c.key] + " (" + c.formula + ")"));
+  COMPONENTS.forEach(c => md.push("- " + c.label + " " + score[c.key] + "/" + c.max + " — " + ev[c.key] + " (" + c.formula() + ")"));
   if (finished) md.push("- Drill ended " + at(finished) + ": " + finished.detail);
   md.push("");
   md.push("## Verdict per service");
   computeVerdicts().forEach(v => {
     md.push("- " + v.name + (v.critical ? " (critical)" : "") + ": " + v.verdict + " — " + v.reason);
-  if (d.unverified.length) md.push("- Left unverified at the end: " + list(d.unverified) + ".");
   });
+  // B1: once for the whole checklist, not once per service.
+  if (d.unverified.length) md.push("- Left unverified at the end: " + list(d.unverified) + ".");
   md.push("");
   md.push("## Opening hypothesis vs reality");
   if (d.hypothesis) d.hypothesis.lines.forEach(line => md.push("- " + line));
@@ -1758,7 +2241,7 @@ function downloadChecklist() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "fire-drill-gap-checklist.md";
+  a.download = "out-of-order-gap-checklist.md";
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -1769,13 +2252,10 @@ function downloadChecklist() {
    Boot
    ========================================================================== */
 
-/* Honest director badge: AI is optional and only ever picks from the allowed list. */
-document.getElementById("directorBadge").textContent =
-  typeof window !== "undefined" && typeof window.FIRE_DRILL_AI === "function"
-    ? "Inject director: AI-assisted (choices validated against the allowed library)"
-    : "Inject director: scripted fallback";
-
+/* Honest director badge, updated again at every inject (see renderDirectorBadge). */
+renderDirectorBadge();
 renderScenario();
+detectAiDebrief(); // detection only: no download, no session, before any click
 renderInjectStrip();
 renderGraph();
 renderSnapshots();
@@ -1790,13 +2270,20 @@ document.getElementById("startBtn").addEventListener("click", startDrill);
 function playAgain() {
   const next = Math.random().toString(36).slice(2, 8);
   if (typeof location === "undefined") return;
+  // C3: reload() used to cancel this navigation, so the seed never changed.
   location.href = "?seed=" + encodeURIComponent(next);
-  location.reload();
 }
-document.getElementById("replayBtn").addEventListener("click", playAgain);
 document.getElementById("replayBtn2").addEventListener("click", playAgain);
 document.getElementById("finishBtn").addEventListener("click", () => finishDrill("player"));
 document.getElementById("exportBtn").addEventListener("click", downloadChecklist);
+document.getElementById("aiEnableBtn").addEventListener("click", enableAiDebrief);
+document.getElementById("aiSkipBtn").addEventListener("click", skipAiDebrief);
+document.getElementById("injectStrip").addEventListener("click", e => {
+  const btn = e.target.closest("[data-choice]");
+  if (!btn || ENGINE.phase !== "running") return;
+  resolvePendingChoice(btn.dataset.choice);
+  renderGraph();
+});
 document.getElementById("snapshotList").addEventListener("click", e => {
   const btn = e.target.closest("[data-snap]");
   if (btn) selectSnapshot(btn.dataset.snap);

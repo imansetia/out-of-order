@@ -2,68 +2,91 @@
 
 **Restore the server before the clock runs out — and prove it actually works.**
 
-Out of Order is a single-page restore-order drill for backup and recovery practice. A fictional company's server has been encrypted by ransomware, every service is down, and you have ten minutes on the clock: commit to an opening hypothesis, choose a backup snapshot, bring the services back in the right dependency order, and smoke-test each one before you call it recovered.
+Out of Order is a single-page restore-order drill for backup and recovery practice. A fictional company's production host has been encrypted by ransomware, every service is down, and you have ten minutes: choose a backup snapshot, bring eight services back in dependency order, and smoke-test each one before you call it recovered. At the end you get a score with its evidence, a debrief, and a gap checklist to download.
 
 It is a **simulated scenario**: all data is fictional, nothing connects to a real system, and completing it does not prove that any real backup is ready.
 
 ## The problem
 
-Most teams have backups. Far fewer know whether they could actually restore from them, in what order, and whether the newest snapshot can be trusted. Restore order and snapshot integrity usually go untested until an incident. Out of Order turns that gap into a ten-minute exercise and hands you a checklist at the end.
+Most teams have backups. Far fewer know whether they could restore from them, in what order, and whether a snapshot can be trusted. Restore order and snapshot integrity usually go untested until an incident. Out of Order turns that into a ten-minute exercise about three things: **order** (a service only starts once what it depends on is running), **proof** (a service that starts is not a service that works), and **trust in backups** (the newest snapshot is not automatically the cleanest one).
+
+## Run it
+
+Open `index.html` in any modern browser — double-clicking the file works. No build step, no server, no account, no network calls. To host it, serve the single file from any static host.
+
+**Seeds.** Open `index.html?seed=<any text>` for a specific scenario variant: the same seed always gives the same layout (which snapshot is poisoned, which service is the false green). The seed is shown on screen and recorded in the log and the exported checklist. Only letters, digits, `-` and `_` are kept, up to 32 characters. **Play again** (on the result screen) starts a fresh random seed, so the layout cannot be memorised.
 
 ## How to play
 
-1. Open `index.html`. There is nothing to install, no build step, no account and no server.
-2. Set your **opening hypothesis**: which snapshot you believe is clean, and how much data loss you accept. Sensible defaults are pre-selected, so you can skip this. It is written to the log when you press Start, locked for the run, and never changes the score — the debrief compares it with what actually happened.
-3. Press **Start drill**. The 10:00 clock begins.
-4. Click a service card to restore it. A service only starts once everything it depends on is already restored. A blocked attempt wastes 30 seconds and names the dependencies that are missing.
-5. Select a backup snapshot as the restore source. Nothing restores until you do. Snapshots that fail verification cost 20 seconds and are quarantined.
-6. A restored service is only **restored — unverified**. Click its card again to run a smoke test (5 seconds). Only a passed smoke test makes it **verified**. One service is a false green: it reports ready but fails its first smoke test with evidence in the log; click it to repair (20 seconds), then smoke-test it again.
-7. Press **Finish drill** once all services marked CRITICAL are **verified** — restored is not enough. The drill also ends when the clock reaches 00:00 or when every service is verified.
-8. Read the debrief and press **Download gap checklist (.md)**.
+1. Set your **opening hypothesis**: which snapshot you believe is clean and how much data loss you accept. Both start **empty** — nothing is pre-selected for you. It is written to the log when you press Start and never changes the score; the debrief compares it with what happened. An empty hypothesis is logged as "no belief was chosen".
+2. Press **Start drill**. The 10:00 clock starts. Clicks before Start get a message, not a silent no-op.
+3. Click a service card to restore it (each card names the action and its cost, e.g. **Restore 45s**). A service only starts once everything it depends on is running. A blocked attempt wastes 30 seconds and names the missing dependencies.
+4. Select a backup snapshot as the restore source. Nothing restores until you do. All four cards show the same **UNVERIFIED** badge with raw evidence (unreadable blocks, unknown routines in the backup agent, checksum results) — enough to weigh the risk, not a verdict. A snapshot that fails verification costs 20 seconds and is quarantined. After the first successful restore the source is locked.
+5. A restored service is **STARTED · NOT TESTED**. Click it again to test it (5s). Only a passed smoke test makes it **BACK IN SERVICE**. One service per run is a false green: it starts fine and fails its first smoke test, with evidence in the log. Repair it (20s), then test again.
+6. Press **Finish drill** once every CRITICAL service is back in service. When that happens the message says how many services are still untested and how many points they are worth ("Shop is live. 4 services untested: up to 125 points left."). The drill also ends when the clock reaches 00:00 or when every service is tested.
+7. Read the result: score, your costliest decision, the download, the per-service verdicts and the debrief. Press **Download gap checklist (.md)** — the file is named `out-of-order-gap-checklist.md`.
 
-The scripted demo path (seed `demo`, the default) takes about a minute: click **App Server** first (it fails and names Auth Service), select the newest snapshot (it turns out to be poisoned), roll back to the 23 December snapshot, restore edge network → auth → database → cache → app → queue → CDN → web, then smoke-test every service — the Job Queue fails its first smoke test (stale backlog), so repair it and smoke-test it again. That path scores **552 / 1000** with 03:20 left on the clock.
+## Scores you can reproduce (seed `demo`)
 
-**Seeds.** The seed is shown on screen and recorded in the log and the exported checklist. Open `index.html?seed=<any text>` to replay a specific run: the same seed always produces the same layout. **Play again** reloads with a fresh random seed, so the poisoned snapshot and the false-green service move around and the layout cannot be memorised.
+The clock counts simulated time **plus real time**, so the score depends on how fast you click. Two paces are given so the numbers can be checked. "Zero pace" means clicks take no real time; "one-minute pace" spreads the same clicks over about a minute (one click every 2.7 seconds).
+
+| How the demo seed is played | Zero pace | One-minute pace | Injects |
+|---|---|---|---|
+| **Demo path**: App Server first (blocked, 30s), try the newest snapshot (poisoned, 20s), commit the 23 December snapshot, restore all eight in order, then test them all; the Job Queue fails its first test and is repaired and retested | **798** (time 198 · backup 250 · order 100 · proven 250), 02:44 left | **730** (130 · 250 · 100 · 250), 01:48 left | 4: the snapshot reveal plus 3 behaviour injects |
+| **Careful path**: same snapshot, test each service before restoring the next one | **1000** (350 · 250 · 150 · 250), 05:01 left | **946** (296 · 250 · 150 · 250), 04:05 left | 0 |
+
+These were measured with the engine's automated Node test (the page script run in a fake DOM at a fixed pace), not in a browser; a real run with the same clicks and the same real-time pace gives the same numbers because the score is computed from the event log.
 
 ## Mechanics
 
-- **Dependency graph.** Eight services with real branches. The required chain is network → auth → database → app → queue → web; the app also needs the cache, and the web frontend also needs the CDN. Arrows read "B depends on A".
-- **Snapshots and integrity.** Four nightly snapshots with a date, a data-loss consequence and an evidence hint (checksums, scan notes, restore-test results). The poisoned snapshot is shown as *unverified* until you try it; its position varies by seed, but the evidence is always there before the verdict.
-- **Opening hypothesis.** Before Start you commit to which snapshot you believe is clean and the data loss you accept. The debrief states whether the belief held (with the snapshot's evidence) and whether the actual rollback stayed within your limit.
-- **Smoke tests and the false green.** Restore only reaches *unverified*. A 5-second smoke test verifies a service; one service per run (Job Queue, Cache / KV, App Server or Database, by seed) fails its first smoke test with concrete evidence — stale backlog, stale cache keys, failing instances, incomplete WAL replay — and needs a 20-second repair plus a second smoke test. Critical services only count as recovered once verified, so skipping verification costs real points.
-- **Simulated time.** Every successful restore costs simulated seconds (10–60 per service). A restore blocked by missing dependencies wastes 30 seconds. A failed snapshot verification costs 20 seconds. Smoke tests cost 5 seconds, a repair 20 seconds.
-- **Inject library.** Five allowed injects, each tied to a trigger and to a gap planted in the scenario: the encoder in the poisoned snapshot, expired auth tokens, disk pressure, queue backlog and a stale CDN cache. Each fires at most once, at most three per drill, and every firing is logged with the reason it fired.
-- **Scoring (0–1000), calculated by the game engine from the event log.** The final panel shows each component with one evidence line taken from that run's log (for example "App Server failed 1×: Auth Service, Database and Cache / KV still down −30s"):
+- **Dependency graph.** Eight services with real branches. Web Frontend needs everything; App Server needs Auth Service, Database and Cache / KV. Arrows read "B depends on A". A dependency that failed its smoke test blocks the services above it until it is repaired and tested.
+- **Snapshots and integrity.** Four nightly snapshots with a date, a data-loss figure (the largest number on the card) and raw evidence. No verdict is shown before you verify one. The poisoned snapshot's position varies by seed; its evidence is always visible first and deliberately ambiguous.
+- **Smoke tests and the false green.** Restore only reaches *started, not tested*. A 5-second test proves a service; one service per run (Job Queue, Cache / KV, App Server or Database, by seed) fails its first test with concrete evidence and needs a 20-second repair plus a second test. Critical services only count as recovered once tested.
+- **Simulated time.** Restore costs 10–60s per service, a blocked restore 30s, a failed snapshot verification 20s, a test 5s, a repair 20s. An action that costs more than the time left is refused and logged; nothing is charged.
+- **Injects.** Five allowed injects, each tied to a gap planted in the scenario. One is scripted: selecting the poisoned snapshot reveals the encoder. The other four are caused by **how** you restore — building on a service that is not tested yet, or restoring several services in a row without tests — never by a step every run must take, so a careful run fires none. Each is a choice: pay its cost now, or defer it at +10s to a later restore (it costs nothing if no restore follows). At most three fire per drill, plus the snapshot reveal. The banner states the behaviour that caused each one and who chose it.
+- **Scoring (0–1000), computed by the engine from the event log.** The result panel shows each component with one evidence line from that run.
 
   | Component | Points | Formula |
   |---|---|---|
-  | Time to critical verified | 350 | 350 × (1 − t / 600), t = simulated seconds until all critical services are verified; 0 if they never are |
-  | Data lost | 250 | 250 × (1 − h / 96), h = hours of orders lost by the committed snapshot; 0 if no snapshot was committed |
-  | Order mistakes | 150 | 150 − 50 × failed restores |
-  | Verification | 150 | 150 × services with a passed smoke test / 8 |
-  | Gaps found | 100 | 100 × gaps exposed / 5 planted (a bonus, never a penalty) |
+  | Time to live | 350 | 350 × (1 − (t − par) / (600 − par)), full marks at t ≤ par; par is 310s, or 335s when the false green is App Server or Database; 0 if the critical services are never tested |
+  | Backup choice | 250 | 250 × (1 − (h − best) / (96 − best)), h = hours of orders lost by the committed snapshot, best = least loss an intact snapshot allows on this seed; 0 without a successful restore |
+  | Restore order | 150 | 150 × restored / 8 − 50 × blocked restores, minimum 0 |
+  | Proven working | 250 | 250 × services with a passed test / 8 |
 
-- **Verdicts.** Every service gets exactly one verdict at the end: **VERIFIED** (smoke test passed, no surcharge), **DEGRADED** (verified but an inject surcharge was paid, or non-critical and down / restored but never verified) or **FAILED** (critical service down, unverified or smoke-failed when the drill ended). The debrief names anything left unverified.
+  Gaps found are listed in the debrief and never scored, so picking a poisoned snapshot cannot raise a score. Doing nothing scores 0.
+
+- **Verdicts.** Every service gets one verdict: **VERIFIED** (smoke test passed; a paid inject cost is noted next to it), **DEGRADED** (non-critical and still down, untested or broken when the drill ended) or **FAILED** (critical and down, untested or broken). A clean run ends with eight VERIFIED.
 
 ## What this drill borrows from crisis exercises
 
-The mechanics above follow how serious tabletop and recovery exercises are run: commit to an assumption before the facts arrive, so the debrief can show where your mental model was wrong; never trust a green dashboard — a service is recovered when a check proves it, not when it starts; score in decomposed components with evidence, so a number can be argued with; and vary the scenario by seed, so the second run tests judgement instead of memory.
+Commit to an assumption before the facts arrive, so the debrief can show where your mental model was wrong; never trust a green dashboard — a service is recovered when a check proves it; score in decomposed components with evidence, so a number can be argued with; vary the scenario by seed, so the second run tests judgement instead of memory.
 
 ## The role of AI
 
-The engine holds every rule, the clock, the log, the score and the verdicts. AI never decides any of them. It has two optional roles, and both are off unless a hook is provided:
+The engine holds every rule, the clock, the log, the score and the verdicts. No model ever decides any of them.
 
-- **AI inject director** — `window.FIRE_DRILL_AI(request)`. When several allowed injects could fire next, the hook may pick one from the candidates it is given and give a short reason. The reply is schema-checked (the ID must be in the allowed list, the reason 1–200 characters). An invalid, late or failing reply falls back to the scripted choice. The request runs in the background with a timeout, so model latency never pauses play.
-- **AI debrief** — `window.FIRE_DRILL_DEBRIEF_AI(payload)`. The hook receives the event log, score, verdicts and gaps found, and may return a 50–4000 character narrative. The template debrief is shown immediately and the AI text is added only if it validates.
-
-Without a model, the scripted director and the template debrief produce a complete drill from start to checklist. Because injects and scoring are held by the engine, swapping or removing the model does not change the rules. There is no API key in the file and no external endpoint is called. The header always shows which director is active: *scripted fallback* or *AI-assisted*.
+- **By default no model runs.** The inject director is a **scripted adversary**: deterministic, always available, and labelled as such in the header badge. The debrief is a template built from the event log.
+- **On-device AI debrief (Chrome Prompt API).** In a browser that provides `window.LanguageModel` (Chrome desktop 148+ on a device that meets the requirements), the result screen shows an **Enable on-device AI debrief** button. Nothing is downloaded or created when the page loads; only your click creates the session, downloading the browser's model with visible progress if needed. After the drill the model receives this run's event log and score and writes a short debrief, shown separately and labelled "AI debrief (on-device model, Chrome Prompt API)". It has 60 seconds and a Skip button; if it fails, is too slow, or returns something invalid, the line says so and the template stays. The model runs on the device and the log is not sent to any server. Where the API is missing or unavailable, the status line says the template is used.
+- **Optional hooks.** `window.FIRE_DRILL_AI(request)` may pick the next inject from the candidates it is given (schema-checked; an early choice is only used while it is still eligible, and every skip is logged). `window.FIRE_DRILL_DEBRIEF_AI(payload)` may return a 50–4000 character debrief. Both are off unless a page provides them; the badge and the debrief label always name the source actually used.
 
 ## Limits
 
 - Everything is a fictional, simulated scenario. It is security education plus a gap checklist, not an assessment of real-world readiness.
+- **The drill starts after containment.** It assumes the host is already isolated and credentials are rotated, and it has no isolation or credential-rotation stage of its own. Real recovery guidance starts there: see the [CISA #StopRansomware Guide](https://www.cisa.gov/stopransomware/ransomware-guide), in particular its advice on restoring from clean backups on a clean network and preventing re-infection.
 - There is no integration with real backup tools, real infrastructure or real data.
 - Single player, single page, no accounts, no database, no leaderboard.
 
-## Run it
+## Screenshots
 
-Open `index.html` in any modern browser — double-clicking the file works. No build step, no server, no account, no network calls. To host it, serve the single file from any static host. Add `?seed=<text>` to the URL for a specific scenario variant.
+Captured from a real browser; each file appears here once it exists. Nothing below is a mock-up.
+
+| File | Shows |
+|---|---|
+| `docs/screenshot-01-start.png` (1280×720) | First screen: scenario, hypothesis, Start, the board with every service out of order |
+| `docs/screenshot-02-inject.png` | An inject banner: the behaviour that caused it, who chose it, and the pay-or-defer choice |
+| `docs/screenshot-03-result.png` | Result screen: score with evidence, costliest decision, verdicts, debrief |
+| `docs/screenshot-04-mobile.png` (390 wide) | Phone layout |
+
+## Files
+
+`index.html` is the whole game. `LICENSE` is MIT. `HOW-THIS-WAS-BUILT.md` says how it was made, including the use of AI coding tools.
