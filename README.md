@@ -4,6 +4,8 @@
 
 Out of Order is a single-page restore-order drill for backup and recovery practice. A fictional company's production host has been encrypted by ransomware, every service is down, and you have ten minutes: choose a backup snapshot, bring eight services back in dependency order, and smoke-test each one before you call it recovered. At the end you get a score with its evidence, a debrief, and a gap checklist to download.
 
+**Play it: <https://imansetia.page/out-of-order/>** — nothing to install.
+
 It is a **simulated scenario**: all data is fictional, nothing connects to a real system, and completing it does not prove that any real backup is ready.
 
 ## The problem
@@ -12,7 +14,7 @@ Most teams have backups. Far fewer know whether they could restore from them, in
 
 ## Run it
 
-Open `index.html` in any modern browser — double-clicking the file works. No build step, no server, no account, no network calls. To host it, serve the single file from any static host.
+**Play online:** <https://imansetia.page/out-of-order/> (GitHub Pages). Or open `index.html` in any modern browser — double-clicking the file works. No build step, no server, no account, no network calls. To host it yourself, serve the single file from any static host.
 
 **Seeds.** Open `index.html?seed=<any text>` for a specific scenario variant: the same seed always gives the same layout (which snapshot is poisoned, which service is the false green). The seed is shown on screen and recorded in the log and the exported checklist. Only letters, digits, `-` and `_` are kept, up to 32 characters. **Play again** (on the result screen) starts a fresh random seed, so the layout cannot be memorised.
 
