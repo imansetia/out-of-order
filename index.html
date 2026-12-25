@@ -44,13 +44,13 @@
   :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
   [hidden] { display: none !important; }
 
-  /* ---------- APP SHELL (1280x720 zero-scroll cockpit during play) ---------- */
+  /* ---------- APP SHELL (zero-scroll cockpit on desktop >= 600px tall) ---------- */
   .app-shell {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
   }
-  @media (min-width: 1024px) {
+  @media (min-width: 1024px) and (min-height: 600px) {
     body[data-phase="idle"] .app-shell,
     body[data-phase="running"] .app-shell {
       height: 100vh;
@@ -92,30 +92,33 @@
     flex: none;
     letter-spacing: -0.04em;
   }
-  .brand h1 {
-    margin: 0;
-    font: 700 20px/1 var(--cond);
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-    color: var(--ink);
-  }
-  .brand .subtitle {
-    margin: 3px 0 0;
-    font: 12px/1 var(--mono);
-    color: var(--muted);
+  .brand-title-row {
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+  }
+  .brand h1 {
+    margin: 0;
+    font: 700 19px/1 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .brand .subtitle {
+    margin: 3px 0 0;
+    font: 11.5px/1 var(--mono);
+    color: var(--muted);
+    white-space: nowrap;
   }
   .sim-badge {
-    padding: 2px 6px;
+    padding: 2px 5px;
     border: 1px solid var(--line-strong);
     border-radius: 2px;
     color: var(--amber);
-    font: 700 10px/1.2 var(--mono);
+    font: 700 9.5px/1.15 var(--mono);
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.07em;
     white-space: nowrap;
   }
 
@@ -314,15 +317,25 @@
     min-width: 0;
   }
   .graph-msg {
-    margin-left: auto;
-    font: 500 12.5px/1.2 var(--mono);
+    font: 500 12.5px/1.35 var(--mono);
     color: var(--muted);
+  }
+  .next-strip .graph-msg {
+    margin-left: auto;
     max-width: 44ch;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     text-align: right;
     flex: 0 1 auto;
+  }
+  .rail-body .graph-msg {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    max-width: none;
+    text-align: left;
+    margin: 0 0 8px;
   }
   .graph-msg.fail { color: #ff8c42; }
   .graph-msg.ok { color: #3fd1a1; }
@@ -394,8 +407,8 @@
     min-height: 0;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: minmax(156px, 1fr);
-    gap: 10px;
+    grid-auto-rows: minmax(150px, 1fr);
+    gap: 8px;
   }
   @media (max-width: 1200px) {
     .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -408,16 +421,19 @@
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 10px 11px;
+    padding: 9px 10px;
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    align-items: stretch;
+    gap: 6px;
     position: relative;
     cursor: pointer;
     transition: border-color 140ms ease, transform 100ms ease, background-color 140ms ease;
     text-align: left;
     color: var(--ink);
+    min-width: 0;
   }
+  .svc-card > * { flex-shrink: 0; }
   .svc-card:hover { border-color: var(--amber); background: var(--surface-2); }
   .svc-card.is-verified { cursor: default; border-color: rgba(0, 158, 115, 0.55); }
   .svc-card.is-verified:hover { border-color: var(--green); background: var(--surface); }
@@ -426,7 +442,7 @@
     box-shadow: inset 0 0 0 1px var(--verm);
   }
   .svc-card.is-ready { border-color: rgba(213, 94, 0, 0.65); }
-  .svc-card.is-failed { border-color: var(--red); border-width: 2px; padding: 9px 10px; }
+  .svc-card.is-failed { border-color: var(--red); border-width: 2px; padding: 8px 9px; }
 
   .svc-top {
     display: flex;
@@ -448,11 +464,21 @@
     border-radius: 2px;
   }
   .svc-name {
-    font: 700 18px/1.12 var(--sans);
+    font: 700 17px/1.15 var(--sans);
     color: var(--ink);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* Status row keeps chip + false-green stamp in-flow so they NEVER overlap .svc-name */
+  .svc-status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: nowrap;
+    min-width: 0;
   }
 
   /* Split-Flap Status Chip (word + glyph + pattern + color) */
@@ -460,14 +486,14 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    align-self: flex-start;
-    padding: 4px 8px;
-    font: 700 13px/1 var(--cond);
+    padding: 4px 7px;
+    font: 700 12.5px/1 var(--cond);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     border-radius: 2px;
     position: relative;
     white-space: nowrap;
+    flex-shrink: 0;
   }
   .flap-chip::after {
     content: "";
@@ -509,64 +535,67 @@
     border: 2px solid #590f09;
   }
 
-  /* False-green angled rubber stamp */
+  /* False-green rubber stamp (in-flow inside .svc-status-row — zero overlap) */
   .fg-stamp {
-    position: absolute;
-    right: 8px;
-    top: 32px;
-    transform: rotate(-6deg);
-    border: 2px solid var(--red);
-    background: rgba(247, 242, 228, 0.96);
+    transform: rotate(-3deg);
+    border: 1.5px solid var(--red);
+    background: var(--paper);
     color: var(--red);
-    font: 700 11px/1.05 var(--cond);
+    font: 700 10px/1 var(--cond);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 3px 6px;
+    letter-spacing: 0.04em;
+    padding: 3px 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     pointer-events: none;
     animation: stampSlam 240ms cubic-bezier(0.2, 0.9, 0.3, 1);
   }
   @keyframes stampSlam {
-    0% { transform: rotate(-12deg) scale(1.45); opacity: 0; }
-    100% { transform: rotate(-6deg) scale(1); opacity: 1; }
+    0% { transform: rotate(-9deg) scale(1.3); opacity: 0; }
+    100% { transform: rotate(-3deg) scale(1); opacity: 1; }
   }
 
-  /* Dependencies line inside card */
+  /* Dependencies line inside card (always 1 crisp row with short labels) */
   .svc-needs {
-    font: 13px/1.3 var(--sans);
+    font: 12px/1.2 var(--sans);
     color: var(--muted);
-    min-height: 20px;
+    min-height: 19px;
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 6px;
+    gap: 3px 4px;
     align-items: center;
   }
   .dep-pill {
-    font: 600 11px/1.2 var(--mono);
-    padding: 1px 5px;
+    font: 600 10.5px/1.15 var(--mono);
+    padding: 2px 5px;
     border: 1px solid var(--line-strong);
     border-radius: 2px;
     color: var(--muted);
+    white-space: nowrap;
   }
   .dep-pill.met { border-color: rgba(0, 158, 115, 0.6); color: #3fd1a1; }
   .dep-pill.unmet { border-color: rgba(213, 94, 0, 0.6); color: #ff9c59; }
 
-  /* Card bottom action bar */
+  /* Card bottom action bar (always single-line, fixed height) */
   .svc-act {
     margin-top: auto;
-    min-height: 36px;
-    padding: 7px 10px;
+    height: 34px;
+    padding: 0 8px;
     border: 1px solid var(--line-strong);
     border-radius: 2px;
     background: var(--surface-3);
     color: var(--muted);
-    font: 700 14px/1 var(--cond);
+    font: 700 13.5px/1 var(--cond);
     text-transform: uppercase;
     letter-spacing: 0.06em;
     text-align: center;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .svc-act.primary {
     background: var(--amber);
@@ -591,14 +620,14 @@
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    padding: 6px 10px;
+    padding: 5px 10px;
     display: flex;
     align-items: center;
     gap: 12px;
     flex: none;
   }
   .dag-strip-label {
-    font: 700 11px/1.25 var(--mono);
+    font: 700 11px/1.2 var(--mono);
     text-transform: uppercase;
     letter-spacing: 0.07em;
     color: var(--muted);
@@ -607,7 +636,7 @@
   }
   .dag-strip-label b { display: block; color: var(--ink); margin-top: 2px; }
   .graph-wrap { flex: 1; min-width: 0; overflow-x: auto; }
-  svg.graph-svg { display: block; width: 100%; height: 82px; min-width: 560px; }
+  svg.graph-svg { display: block; width: 100%; height: 68px; min-width: 560px; }
   .edge { fill: none; stroke: #4b5563; stroke-width: 1.8; }
   .edge.active { stroke: var(--green); stroke-width: 2.2; }
   .edge.blocked-edge { stroke: var(--verm); stroke-dasharray: 4 3; stroke-width: 2; }
@@ -708,45 +737,45 @@
   .loto-band {
     background: var(--red);
     color: #fff;
-    padding: 10px 14px;
+    padding: 8px 12px;
     display: flex;
     align-items: center;
-    gap: 10px;
-    font: 700 16px/1 var(--cond);
+    gap: 8px;
+    font: 700 15px/1 var(--cond);
     text-transform: uppercase;
     letter-spacing: 0.08em;
   }
   .loto-hole {
-    width: 16px;
-    height: 16px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
     background: var(--bg);
     border: 2px solid rgba(255, 255, 255, 0.8);
     flex: none;
   }
   .loto-body {
-    padding: 12px 14px;
+    padding: 10px 12px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     flex: 1;
   }
   .loto-title {
     margin: 0;
-    font: 700 20px/1.15 var(--cond);
+    font: 700 18px/1.15 var(--cond);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--paper-ink);
   }
-  .loto-text { margin: 0; font-size: 14px; line-height: 1.45; color: var(--paper-ink); }
+  .loto-text { margin: 0; font-size: 13px; line-height: 1.4; color: var(--paper-ink); }
   .loto-meta {
-    font: 12px/1.4 var(--mono);
+    font: 11.5px/1.35 var(--mono);
     color: var(--paper-muted);
     border-top: 1px dashed #b9ae92;
-    padding-top: 8px;
+    padding-top: 6px;
   }
   .loto-gap {
-    font: 700 12px/1.35 var(--mono);
+    font: 700 11.5px/1.3 var(--mono);
     color: var(--red);
   }
   .loto-actions {
@@ -754,14 +783,14 @@
     grid-template-columns: 1fr 1fr;
     gap: 8px;
     margin-top: auto;
-    padding-top: 6px;
+    padding-top: 4px;
   }
   .loto-btn {
-    min-height: 56px;
-    padding: 8px 6px;
+    min-height: 48px;
+    padding: 6px 6px;
     border: 2px solid var(--paper-ink);
     border-radius: 2px;
-    font: 700 15px/1.15 var(--cond);
+    font: 700 14.5px/1.1 var(--cond);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     cursor: pointer;
@@ -935,7 +964,7 @@
   /* Compact Live Event Ticker at bottom of Right Rail */
   .ticker-box {
     flex: none;
-    height: 132px;
+    height: clamp(98px, 16vh, 128px);
     background: var(--surface-3);
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -1089,11 +1118,11 @@
   <div class="brand">
     <div class="brand-mark" aria-hidden="true">OO</div>
     <div>
-      <h1>Out of Order</h1>
-      <p class="subtitle">
-        <span id="seedTag">Halden Freight · seed: demo</span>
-        <span class="sim-badge">Simulated · Fictional</span>
-      </p>
+      <div class="brand-title-row">
+        <h1>Out of Order</h1>
+        <span class="sim-badge">Simulated</span>
+      </div>
+      <p class="subtitle" id="seedTag">Halden Freight · seed: demo</p>
     </div>
   </div>
 
@@ -2701,6 +2730,7 @@ function renderDownCount() {
 const CARD_LABEL = { down: "● OUT OF ORDER", unverified: "▲? UP — UNTESTED", "smoke-failed": "✕ FAILED TEST", verified: "✓ VERIFIED" };
 const STAGE_ORDER = ["network", "auth", "cdn", "database", "cache", "app", "queue", "web"];
 const STAGE_NUM = { network: "01", auth: "02", cdn: "02", database: "03", cache: "03", app: "04", queue: "05", web: "06" };
+const SHORT_NAME = { network: "Edge", auth: "Auth", cdn: "CDN", database: "DB", cache: "Cache", app: "App", queue: "Queue", web: "Web" };
 
 /* The next click and what it costs, written on the card (H4). */
 function cardAction(svc, status) {
@@ -2737,7 +2767,9 @@ function renderGraph() {
       const actKind = status === "verified" ? "done"
         : status === "smoke-failed" ? "danger"
         : (status === "unverified" || (status === "down" && !isBlocked)) ? "primary" : "";
-      const actText = isBlocked ? "Needs " + missing.map(nameOf).join(", ") : cardAction(s, status);
+      const actText = isBlocked
+        ? (missing.length === 1 ? "Needs " + nameOf(missing[0]) : "Locked · " + missing.length + " deps missing")
+        : cardAction(s, status);
 
       const card = document.createElement("button");
       card.type = "button";
@@ -2752,7 +2784,8 @@ function renderGraph() {
       const depsHtml = s.deps.length
         ? s.deps.map(d => {
             const ok = ENGINE.serviceStatus[d] === "unverified" || ENGINE.serviceStatus[d] === "verified";
-            return '<span class="dep-pill ' + (ok ? "met" : "unmet") + '">' + esc(nameOf(d)) + (ok ? " ✓" : " ✕") + "</span>";
+            const pillLabel = s.deps.length > 1 ? SHORT_NAME[d] : nameOf(d);
+            return '<span class="dep-pill ' + (ok ? "met" : "unmet") + '" title="' + esc(nameOf(d)) + '">' + esc(pillLabel) + (ok ? " ✓" : " ✕") + "</span>";
           }).join("")
         : '<span class="dep-pill met">No deps</span>';
 
@@ -2760,8 +2793,8 @@ function renderGraph() {
         '<div class="svc-top"><span class="svc-stage">STAGE ' + STAGE_NUM[id] + '</span>' +
           (s.critical ? '<span class="crit-tag">CRITICAL</span>' : "") + "</div>" +
         '<div class="svc-name">' + esc(s.name) + "</div>" +
-        '<span class="flap-chip ' + chipKind + (changed ? " flip" : "") + '">' + esc(chipText) + "</span>" +
-        (status === "smoke-failed" ? '<span class="fg-stamp">Looked green — wasn’t</span>' : "") +
+        '<div class="svc-status-row"><span class="flap-chip ' + chipKind + (changed ? " flip" : "") + '">' + esc(chipText) + "</span>" +
+          (status === "smoke-failed" ? '<span class="fg-stamp">False green</span>' : "") + "</div>" +
         '<div class="svc-needs">' + depsHtml + "</div>" +
         '<div class="svc-act ' + actKind + '">' + esc(actText) + "</div>";
 
