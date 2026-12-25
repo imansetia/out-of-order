@@ -91,7 +91,7 @@
   main {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "scenario" "graph" "snapshots" "log" "injects" "results";
+    grid-template-areas: "scenario" "graph" "injects" "snapshots" "log" "results";
     gap: 14px 16px;
     padding: 14px 24px 24px;
   }
@@ -181,8 +181,12 @@
   .hypothesis select:disabled { color: var(--muted); opacity: 0.8; }
   .hypothesis .hnote { margin-top: 6px; color: var(--muted); font-size: 12px; }
   .fnote { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
-  @media (max-width: 1000px) { main { grid-template-areas: "scenario" "results" "injects" "graph" "snapshots" "log"; } }
-  .injects .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+  /* K1/N2: injects sit right under the graph at every width; once the drill
+     ended, the results stay on top (as before) without moving the injects. */
+  @media (max-width: 1000px) {
+    body[data-phase="ended"] main { grid-template-areas: "scenario" "results" "graph" "injects" "snapshots" "log"; }
+  }
+  .injects .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; align-items: start; }
   .inject .choice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
   button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
   .inject { border: 1px solid var(--poison); border-radius: 8px; padding: 10px 12px; background: var(--poison-bg); font-size: 13px; }
@@ -192,7 +196,7 @@
   .inject .src { margin-left: auto; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
   .inject .why { color: var(--text); }
   .inject .gap { color: var(--poison); font-weight: 600; }
-  .dir-badge { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .dir-badge { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: 12px; text-align: center; overflow-wrap: anywhere; }
   .graph { grid-area: graph; }
   .snapshots { grid-area: snapshots; }
   .log { grid-area: log; }
@@ -257,8 +261,10 @@
   .snapshot.evidence { color: var(--text); }
   /* The trade-off number is the largest thing on the card (M5). */
   .snapshot .field span.loss {
-    color: var(--corrupt); font: 700 24px/1.2 var(--mono); text-transform: none; letter-spacing: 0; margin-top: 2px;
+    color: var(--corrupt); font: 400 12px/1.4 system-ui, sans-serif; text-transform: none; letter-spacing: 0; margin-top: 2px;
   }
+  /* K2/N11: the hours figure alone carries the 24px weight. */
+  .snapshot .field span.loss .loss-num { font: 700 24px/1.2 var(--mono); }
   .snapshot.selected { border-color: var(--intact); box-shadow: 0 0 0 1px var(--intact); }
   .snapshot.unusable { opacity: 0.75; }
   .pill.unverified { background: rgba(74, 163, 232, 0.14); color: var(--info); }
@@ -295,6 +301,7 @@
   .log-entry .detail { color: var(--text); word-break: break-word; }
   .log-foot { margin-top: 8px; font-size: 12px; color: var(--muted); }
 .ai-enable{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+.scenario .ai-enable{margin:8px 0 0}
 .ai-note{font-size:12px;color:var(--muted,#8fa1b8)}
 .ai-box{border:1px solid var(--ok,#3fae6a);border-radius:10px;padding:10px 14px;margin:8px 0 14px}
 .ai-box .ai-head{font-size:12px;font-weight:700;margin-bottom:6px}
@@ -332,6 +339,10 @@
     <div class="brief">
       <p class="headline" id="scenarioHead"></p>
       <p class="lede">Halden Freight runs one online freight store. Its production host is encrypted: every customer-facing service is out of order. The host is isolated and credentials are rotated. Choose a backup, bring the services back in dependency order, and smoke-test each one before you trust it.</p>
+      <div class="ai-enable">
+        <button class="snap-btn export" id="aiEnableBtn" hidden>Enable on-device AI debrief</button>
+        <span class="ai-note" id="aiStatus"></span>
+      </div>
       <details class="more"><summary>Scenario brief &amp; facts</summary>
         <p id="scenarioSummary"></p>
         <div class="facts" id="scenario"></div>
@@ -357,8 +368,7 @@
     <table class="verdicts"><tbody id="verdictBody"></tbody></table>
     <div class="debrief-head"><h3>Debrief <span class="dsrc" id="debriefSource">Debrief: template from event log</span></h3></div>
     <div class="ai-enable">
-      <button class="snap-btn export" id="aiEnableBtn" hidden>Enable on-device AI debrief</button>
-      <span class="ai-note" id="aiStatus"></span>
+      <span class="ai-note" id="aiStatusResult"></span>
       <button class="snap-btn" id="aiSkipBtn" hidden>Skip, keep the template</button>
     </div>
     <div class="ai-box" id="aiDebriefBox" hidden></div>
@@ -600,10 +610,11 @@ const SNAPSHOT_BASE = [
 const SNAPSHOTS = SNAPSHOT_BASE.map((b, i) => {
   if (i === VARIANT.poisonedIndex) return { ...b, integrity: "poisoned", reportedIntegrity: "unverified",
     evidence: "Checksums match 41/41 blocks · restore test passed · scanner: 1 unknown routine in backup-agent v3.4.1 (agent updated 02:40 UTC, change not reviewed)" };
+  // K1/B2: intact snapshots carry the same finding count; only the review trail tells them apart.
   if (i === VARIANT.corruptedIndex) return { ...b, integrity: "corrupted", reportedIntegrity: "corrupted",
     evidence: "Checksum verify FAILED: 3 of 41 data blocks unreadable · restore test aborted" };
   return { ...b, integrity: "intact", reportedIntegrity: "intact",
-    evidence: "Checksums match 41/41 blocks · restore test passed · scanner: 0 unknown routines" };
+    evidence: "Checksums match 41/41 blocks · restore test passed · scanner: 1 unknown routine in backup-agent v3.4.1 (vendor-signed updater hook, change reviewed 02:10 UTC, approved in CR-4471)" };
 });
 const POISONED_SNAPSHOT = SNAPSHOTS[VARIANT.poisonedIndex];
 
@@ -966,8 +977,8 @@ function smokeTest(serviceId) {
     setGraphMsg(svc.name + " ● BACK IN SERVICE (smoke test passed, −" + SMOKE_TEST_SECONDS + "s).", "ok");
   }
   logCriticalVerifiedIfDone();
+  updateClock(); // K1/N7: final clock before finishDrill reads it
   if (SERVICES.every(x => isVerified(x.id))) finishDrill("all services verified");
-  updateClock();
   renderGraph();
 }
 
@@ -1047,6 +1058,14 @@ function restoreService(serviceId) {
       null, { serviceId, missingDeps: [], attempt, baseSeconds: base, extraSeconds: extra, paidInjects: paid.slice() });
     setGraphMsg(svc.name + " STARTED · NOT TESTED (restored, −" + base + "s" + (extra ? " −" + extra + "s (" + list(paid) + ")" : "") + "). Click it to smoke-test.", "ok");
     runDirector({ event: "serviceUp", serviceId });
+    // K1/N2: the message under the graph names the inject fired by this
+    // restore and both prices, so the choice is not missed below the fold.
+    if (ENGINE.pendingChoice) {
+      const fired = injectById(ENGINE.pendingChoice.injectId), fe = fired.effect;
+      setGraphMsg(svc.name + " STARTED · NOT TESTED (restored, −" + base + "s" + (extra ? " −" + extra + "s (" + list(paid) + ")" : "") + "). " +
+        "Inject: " + fired.name + " — pay " + fe.extraSeconds + "s now or defer (+" + (fe.extraSeconds + DEFER_FEE_SECONDS) +
+        "s on a later restore). Choose Pay / Defer in the panel below this graph.", "fail");
+    }
   }
   updateClock();
   renderGraph();
@@ -1399,7 +1418,7 @@ function renderDirectorBadge() {
   const el = document.getElementById("directorBadge");
   const st = ENGINE.directorStats;
   const hook = typeof window !== "undefined" && typeof window.FIRE_DRILL_AI === "function";
-  el.textContent = !hook ? "Inject director: scripted adversary (no AI connected)"
+  el.textContent = !hook ? "Inject director: scripted adversary (no AI picks injects; the AI debrief is separate)"
     : "Inject director: AI hook connected · " + st.ai + " choice(s) by AI director, " + st.scripted + " by scripted adversary" +
       (st.skipped ? " · " + st.skipped + " early AI choice(s) skipped as not eligible" : "");
 }
@@ -1422,20 +1441,24 @@ function renderInjectStrip() {
     const e = ENGINE.log.filter(x => x.type === "INJECT_FIRED" && x.injectId === id).pop();
     const choice = ENGINE.log.filter(x => x.type === "INJECT_CHOICE" && x.injectId === id).pop();
     const pending = ENGINE.pendingChoice && ENGINE.pendingChoice.injectId === id;
+    // K3/N2: the pending Pay/Defer buttons sit right under the inject title
+    // (before its text), so they stay inside a 1280x720 viewport; the
+    // description, why and gap follow below them in the same card.
+    const choiceHtml = inj.effect.type === "snapshotPoisonReveal" || !pending ? "" :
+      '<div class="choice"><button class="snap-btn" data-choice="pay">Pay +' + inj.effect.extraSeconds + "s now</button>" +
+      '<button class="snap-btn" data-choice="defer">Defer: +' + (inj.effect.extraSeconds + DEFER_FEE_SECONDS) + "s on a later restore</button>" +
+      "<span>(deferring costs nothing if no restore follows)</span></div>";
     const card = document.createElement("div");
     card.className = "inject";
     card.innerHTML = '<div class="inject-top"><span class="tag">INJECT</span><b>' + esc(inj.name) + "</b>" +
       '<span class="src">' + (e.chosenBy === "ai" ? "chosen by AI director" : "scripted adversary") + "</span></div>" +
+      choiceHtml +
       "<div>" + esc(inj.text) + "</div>" +
       '<div class="why">Why now: ' + esc(e.triggerReason) + "</div>" +
       '<div class="why">' + (e.chosenBy === "ai" ? "AI director's reason: " + esc(e.aiReason) : "Chosen by the scripted adversary (first eligible inject in library order).") + "</div>" +
       '<div class="gap">Planted gap: ' + esc(gapById(inj.gapId).title) + "</div>" +
       (inj.effect.type === "snapshotPoisonReveal" ? "" :
-        pending
-          ? '<div class="choice"><button class="snap-btn" data-choice="pay">Pay +' + inj.effect.extraSeconds + "s now</button>" +
-            '<button class="snap-btn" data-choice="defer">Defer: +' + (inj.effect.extraSeconds + DEFER_FEE_SECONDS) + "s on a later restore</button>" +
-            "<span>(deferring costs nothing if no restore follows)</span></div>"
-          : '<div class="why">Your choice: ' + (choice ? esc(choice.detail.slice(inj.name.length + 2)) : "not recorded") + "</div>");
+        pending ? "" : '<div class="why">Your choice: ' + (choice ? esc(choice.detail.slice(inj.name.length + 2)) : "not recorded") + "</div>");
     host.appendChild(card);
   });
 }
@@ -1446,7 +1469,7 @@ function renderInjectStrip() {
    (audited formula):
      Time to live   350 × (1 − (t − par) / (600 − par)), clamped to 0..350.
                     t = sim seconds until all critical services were VERIFIED
-                    (live: sim time so far). par = 370, or 395 when the false
+                    (live: sim time so far). par = 310, or 335 when the false
                     green is App Server or Database. Never passed → 0.
      Backup choice  250 × (1 − (h − best) / (96 − best)), h = hours lost by the
                     committed snapshot, best = least loss among intact
@@ -1596,7 +1619,7 @@ function renderDownCount() {
 }
 
 /* Status words on the cards. Colour only ever marks the state. */
-const CARD_LABEL = { down: "● OUT OF ORDER", unverified: "● STARTED · NOT TESTED", "smoke-failed": "● SMOKE FAILED", verified: "● BACK IN SERVICE" };
+const CARD_LABEL = { down: "● OUT OF ORDER", unverified: "● NOT TESTED", "smoke-failed": "● SMOKE FAILED", verified: "● BACK IN SERVICE" };
 
 /* The next click and what it costs, written on the card (H4). */
 function cardAction(svc, status) {
@@ -1671,6 +1694,13 @@ function renderGraph() {
   }
 }
 
+/* K2/N11: only the hours figure is large; "of orders (since …)" is small text.
+   Input is the engine's own "Lose ~54.7h of orders (since 25 Dec 03:00 UTC)". */
+function lossMarkup(text) {
+  const m = /^(.*?)\s(~[\d.]+h)\s+(.*)$/.exec(String(text));
+  return m ? esc(m[1]) + ' <b class="loss-num">' + esc(m[2]) + "</b> " + esc(m[3]) : esc(text);
+}
+
 function renderSnapshots() {
   const host = document.getElementById("snapshotList");
   host.replaceChildren();
@@ -1687,7 +1717,7 @@ function renderSnapshots() {
     card.innerHTML =
       '<div class="top"><span class="when">' + esc(s.takenAt) + '</span>' +
       '<span class="pill ' + pill + '">' + esc(pillText) + '</span></div>' +
-      '<div class="field"><span>Data lost if you roll back to this</span><span class="loss">' + esc(s.dataLostIfUsed) + "</span></div>" +
+      '<div class="field"><span>Data lost if you roll back to this</span><span class="loss">' + lossMarkup(s.dataLostIfUsed) + "</span></div>" +
       '<div class="field evidence"><span>Evidence</span>' + esc(s.evidence) + "</div>" +
       '<button class="snap-btn" data-snap="' + s.id + '"' + (state === "unusable" || locked ? " disabled" : "") + '>' + buttonLabel + "</button>";
     host.appendChild(card);
@@ -2023,6 +2053,8 @@ const AI_PRIVACY = "The model runs on this device; the event log is not sent to 
 function renderAiStatus() {
   const btn = document.getElementById("aiEnableBtn");
   const note = document.getElementById("aiStatus");
+  // K2/N6: the same honest status on the start screen and on the result screen.
+  const noteResult = document.getElementById("aiStatusResult");
   const a = AI.availability, st = AI.status;
   let text = null, label = null;
   if (a === "unsupported") text = "AI debrief is not available in this browser (no Chrome Prompt API, window.LanguageModel). The template debrief is used.";
@@ -2036,6 +2068,7 @@ function renderAiStatus() {
   else if (a === "available") { label = "Enable on-device AI debrief"; text = "Optional: uses the browser's on-device model to write a debrief at the end. " + AI_PRIVACY; }
   if (label) { btn.textContent = label; btn.hidden = false; } else btn.hidden = true;
   note.textContent = text || "";
+  noteResult.textContent = text || "";
 }
 
 /* User gesture only (button click): creates the session, downloading the model
@@ -2078,8 +2111,11 @@ function buildAiDebriefPrompt() {
     "EVENT LOG OF THIS RUN:\n" + lines.join("\n") + "\n" +
     "SCORE OUT OF 1000: " + score.total + " (time to live " + score.timePts + "/350, backup choice " + score.dataPts +
     "/250 with " + score.inputs.hours + "h of orders lost, restore order " + score.mistakePts + "/150, proven working " + score.verifyPts + "/250).\n" +
+    // K2/N10: the engine names the costliest decision; the model quotes it instead of guessing.
+    "COSTLIEST DECISION (computed by the engine, shown on the result screen): " + costliestDecision().text + " — " +
+    costliestDecision().seconds + " simulated seconds, " + costliestDecision().points + " points.\n" +
     "Write a debrief of at most 180 words in plain text. Quote at least two specific events from the log above by name, " +
-    "name the single most expensive decision of this run with its cost, and give one concrete improvement. " +
+    "quote the costliest decision exactly as written above with its seconds and points (do not pick your own), and give one concrete improvement. " +
     "Do not invent events that are not in the log.";
 }
 

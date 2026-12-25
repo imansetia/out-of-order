@@ -37,7 +37,7 @@ The clock counts simulated time **plus real time**, so the score depends on how 
 | **Demo path**: App Server first (blocked, 30s), try the newest snapshot (poisoned, 20s), commit the 23 December snapshot, restore all eight in order, then test them all; the Job Queue fails its first test and is repaired and retested | **798** (time 198 · backup 250 · order 100 · proven 250), 02:44 left | **730** (130 · 250 · 100 · 250), 01:48 left | 4: the snapshot reveal plus 3 behaviour injects |
 | **Careful path**: same snapshot, test each service before restoring the next one | **1000** (350 · 250 · 150 · 250), 05:01 left | **946** (296 · 250 · 150 · 250), 04:05 left | 0 |
 
-These were measured with the engine's automated Node test (the page script run in a fake DOM at a fixed pace), not in a browser; a real run with the same clicks and the same real-time pace gives the same numbers because the score is computed from the event log.
+These are checked by the engine's Node test (the page script run in a fake DOM at a fixed pace), not in a browser; run it yourself with `node tests/engine.test.js` (see **Files**); a real run with the same clicks and the same real-time pace gives the same numbers because the score is computed from the event log.
 
 ## Mechanics
 
@@ -51,7 +51,7 @@ These were measured with the engine's automated Node test (the page script run i
   | Component | Points | Formula |
   |---|---|---|
   | Time to live | 350 | 350 × (1 − (t − par) / (600 − par)), full marks at t ≤ par; par is 310s, or 335s when the false green is App Server or Database; 0 if the critical services are never tested |
-  | Backup choice | 250 | 250 × (1 − (h − best) / (96 − best)), h = hours of orders lost by the committed snapshot, best = least loss an intact snapshot allows on this seed; 0 without a successful restore |
+  | Backup choice | 250 | 250 × (1 − (h − best) / (96 − best)), h = hours of orders lost by the committed snapshot, best = least loss an intact snapshot allows on this seed; 0 without a successful restore, and also 0 when the critical services never pass their tests |
   | Restore order | 150 | 150 × restored / 8 − 50 × blocked restores, minimum 0 |
   | Proven working | 250 | 250 × services with a passed test / 8 |
 
@@ -68,7 +68,7 @@ Commit to an assumption before the facts arrive, so the debrief can show where y
 The engine holds every rule, the clock, the log, the score and the verdicts. No model ever decides any of them.
 
 - **By default no model runs.** The inject director is a **scripted adversary**: deterministic, always available, and labelled as such in the header badge. The debrief is a template built from the event log.
-- **On-device AI debrief (Chrome Prompt API).** In a browser that provides `window.LanguageModel` (Chrome desktop 148+ on a device that meets the requirements), the result screen shows an **Enable on-device AI debrief** button. Nothing is downloaded or created when the page loads; only your click creates the session, downloading the browser's model with visible progress if needed. After the drill the model receives this run's event log and score and writes a short debrief, shown separately and labelled "AI debrief (on-device model, Chrome Prompt API)". It has 60 seconds and a Skip button; if it fails, is too slow, or returns something invalid, the line says so and the template stays. The model runs on the device and the log is not sent to any server. Where the API is missing or unavailable, the status line says the template is used.
+- **On-device AI debrief (Chrome Prompt API).** In a browser that provides `window.LanguageModel` (Chrome desktop 148+ on a device that meets the requirements), the start screen shows an **Enable on-device AI debrief** button with its status, so the model download can begin before the drill; the status is shown again on the result screen. Nothing is downloaded or created when the page loads; only your click creates the session, downloading the browser's model with visible progress if needed. After the drill the model receives this run's event log and score and writes a short debrief, shown separately and labelled "AI debrief (on-device model, Chrome Prompt API)". It has 60 seconds and a Skip button; if it fails, is too slow, or returns something invalid, the line says so and the template stays. The model runs on the device and the log is not sent to any server. Where the API is missing or unavailable, the status line says the template is used.
 - **Optional hooks.** `window.FIRE_DRILL_AI(request)` may pick the next inject from the candidates it is given (schema-checked; an early choice is only used while it is still eligible, and every skip is logged). `window.FIRE_DRILL_DEBRIEF_AI(payload)` may return a 50–4000 character debrief. Both are off unless a page provides them; the badge and the debrief label always name the source actually used.
 
 ## Limits
@@ -80,15 +80,24 @@ The engine holds every rule, the clock, the log, the score and the verdicts. No 
 
 ## Screenshots
 
-Captured from a real browser; each file appears here once it exists. Nothing below is a mock-up.
+Captured from a real browser (Chromium, 1280×720; the last one at 390px wide) after the fixes of the final audit. Nothing below is a mock-up.
 
-| File | Shows |
-|---|---|
-| `docs/screenshot-01-start.png` (1280×720) | First screen: scenario, hypothesis, Start, the board with every service out of order |
-| `docs/screenshot-02-inject.png` | An inject banner: the behaviour that caused it, who chose it, and the pay-or-defer choice |
-| `docs/screenshot-03-result.png` | Result screen: score with evidence, costliest decision, verdicts, debrief |
-| `docs/screenshot-04-mobile.png` (390 wide) | Phone layout |
+![Start screen at 1280×720: title, clock at 10:00 and Start drill button, the optional on-device AI debrief download, the opening-hypothesis panel, and the service graph with every service out of order](docs/screenshot-01-start.png)
+
+*Start screen before the drill: scenario, opening hypothesis, Start, and the board with every service out of order.*
+
+![Injects panel: four inject cards. The first three were already deferred by restoring before answering; the fourth, Expired auth tokens, shows its Pay +25s now and Defer +35s buttons under the title](docs/screenshot-02-inject.png)
+
+*Injects, each traced to a player decision or a planted gap. The pending one ("Expired auth tokens") shows its Pay / Defer choice; the earlier three were deferred automatically by restoring before answering, which the card says.*
+
+![Result screen: final score 781 / 1000, split into time to live 181, backup choice 250, restore order 100 and proven working 250, with the costliest decision and the verdict table below](docs/screenshot-03-result.png)
+
+*Result screen of one real run: score 781 / 1000 with one evidence line per component, the costliest decision, and the verdict per service. This run is not one of the reproducible paths in **Scores you can reproduce**.*
+
+![Phone layout at 390px wide: stacked clock, Start drill and Finish drill buttons, a wrapped director badge, and the scenario text above the hypothesis panel](docs/screenshot-04-mobile.png)
+
+*Phone layout (390px wide): the header, clock and buttons stack; the director badge wraps onto two lines.*
 
 ## Files
 
-`index.html` is the whole game. `LICENSE` is MIT. `HOW-THIS-WAS-BUILT.md` says how it was made, including the use of AI coding tools.
+`index.html` is the whole game. `tests/engine.test.js` is the engine test: run `node tests/engine.test.js` from the repository root (Node 18 or newer, no install, no network); it prints one PASS line per check and exits with code 1 if any fails. It checks the four scores in **Scores you can reproduce** and that an idle drill scores 0. `LICENSE` is MIT. `HOW-THIS-WAS-BUILT.md` says how it was made, including the use of AI coding tools.
