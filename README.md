@@ -50,10 +50,12 @@ These are checked by the engine's Node test (the page script run in a fake DOM a
 
   | Component | Points | Formula |
   |---|---|---|
-  | Time to live | 350 | 350 × (1 − (t − par) / (600 − par)), full marks at t ≤ par; par is 310s, or 335s when the false green is App Server or Database; 0 if the critical services are never tested |
+  | Time to live | 350 | 350 × (1 − (t − par) / (600 − par)), full marks at t ≤ par; par is 310s, or 335s when the false green is App Server or Database; 0 if the critical services are not all verified at the end |
   | Backup choice | 250 | 250 × (1 − (h − best) / (96 − best)), h = hours of orders lost by the committed snapshot, best = least loss an intact snapshot allows on this seed; 0 without a successful restore, and also 0 when the critical services never pass their tests |
   | Restore order | 150 | 150 × restored / 8 − 50 × blocked restores, minimum 0 |
-  | Proven working | 250 | 250 × services with a passed test / 8 |
+  | Proven working | 250 | 250 × services verified at the end / 8 |
+
+  A dependency that fails its smoke test also drops every verified service built on it back to untested (each one is logged as `SERVICE_INVALIDATED`) until it is tested again, and **Finish drill** follows that current state: it is only available while every critical service is verified right now. **Proven working** counts services that are verified when the drill ends, not ones that passed at some point.
 
   Gaps found are listed in the debrief and never scored, so picking a poisoned snapshot cannot raise a score. Doing nothing scores 0.
 

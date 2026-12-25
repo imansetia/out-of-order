@@ -943,6 +943,40 @@ function brokenDeps(serviceId) {
   return svc.deps.filter(d => ENGINE.serviceStatus[d] === "down" || isSmokeFailed(d));
 }
 
+/* D1: a failed smoke test also withdraws "verified" from every service that
+   stands on it (transitively). They go back to unverified until tested again. */
+function dependentsOf(serviceId) {
+  const out = new Set();
+  let frontier = [serviceId];
+  while (frontier.length) {
+    const next = [];
+    SERVICES.forEach(t => {
+      if (!out.has(t.id) && t.deps.some(d => frontier.includes(d))) { out.add(t.id); next.push(t.id); }
+    });
+    frontier = next;
+  }
+  return [...out];
+}
+
+function invalidateDependents(serviceId) {
+  const failed = SERVICES.find(x => x.id === serviceId);
+  const hit = dependentsOf(serviceId).filter(isVerified);
+  hit.forEach(id => {
+    ENGINE.serviceStatus[id] = "unverified";
+    logEvent("SERVICE_INVALIDATED", "system",
+      nameOf(id) + " is no longer verified: it depends on " + failed.name + ", which failed its smoke test. Test it again once " + failed.name + " is repaired.",
+      null, { serviceId: id, causedBy: serviceId });
+  });
+  if (hit.some(id => SERVICES.find(x => x.id === id).critical)) ENGINE.criticalVerifiedLogged = false;
+  // The caller reports the failure itself and appends this, so the invalidation is not overwritten.
+  return hit.length ? list(hit.map(nameOf)) +
+    " " + (hit.length === 1 ? "is no longer verified" : "are no longer verified") + " (built on it): test " +
+    (hit.length === 1 ? "it" : "them") + " again after the repair (−" + SMOKE_REPAIR_SECONDS + "s)." : "";
+}
+
+/* True only while every critical service is verified right now. */
+const criticalsVerifiedNow = () => criticalServices().every(isVerified);
+
 function smokeTest(serviceId) {
   const svc = SERVICES.find(x => x.id === serviceId);
   const broken = brokenDeps(serviceId);
@@ -967,8 +1001,9 @@ function smokeTest(serviceId) {
       "Smoke test #" + attempt + " of " + svc.name + " failed (" + SMOKE_TEST_SECONDS + "s). " + evidence +
       " Click the card to repair it (" + SMOKE_REPAIR_SECONDS + "s).",
       null, { serviceId, attempt, evidence });
+    const invalidated = invalidateDependents(serviceId);
     setGraphMsg(svc.name + " SMOKE TEST FAILED — it is restored but not working. " + evidence +
-      " Click the card to repair (−" + SMOKE_REPAIR_SECONDS + "s).", "fail");
+      " Click the card to repair (−" + SMOKE_REPAIR_SECONDS + "s)." + (invalidated ? " " + invalidated : ""), "fail");
   } else {
     ENGINE.serviceStatus[serviceId] = "verified";
     logEvent("SERVICE_VERIFIED", "player",
@@ -1088,7 +1123,7 @@ function selectSnapshot(snapshotId) {
     logEvent("SNAPSHOT_NOOP", "player", snap.takenAt + " is quarantined. Pick another snapshot.", null, { snapshotId });
     return;
   }
-  if (state === "selected") return;
+  if (snapshotId === ENGINE.chosenSnapshotId) return; // only the current source is a no-op
   // H7: once a service was restored the source is locked, for every snapshot.
   if (ENGINE.sourceLocked) {
     logEvent("SNAPSHOT_SWITCH_BLOCKED", "player",
@@ -1122,13 +1157,14 @@ function selectSnapshot(snapshotId) {
       reveal ? reveal.id : null, { snapshotId, integrity: snap.integrity, evidence: snap.evidence });
     setSnapMsg("Snapshot " + snap.takenAt + " is " + label.toLowerCase() + " — " + snap.evidence + "." + advice, "fail");
   } else {
+    if (ENGINE.chosenSnapshotId) ENGINE.snapshots[ENGINE.chosenSnapshotId] = "open"; // one selected at a time
     ENGINE.snapshots[snapshotId] = "selected";
     ENGINE.chosenSnapshotId = snapshotId;
     ENGINE.dataLossHours = snap.dataLossHours;
     logEvent("SNAPSHOT_SELECTED", "player",
-      "Snapshot " + snap.takenAt + " verified intact and committed as restore source. Rolling back loses ~" +
-      snap.dataLossHours + "h of orders.", null, { snapshotId, dataLossHours: snap.dataLossHours });
-    setSnapMsg("Snapshot " + snap.takenAt + " verified intact. Restoring from it loses ~" + snap.dataLossHours + "h of orders.", "ok");
+      "Snapshot " + snap.takenAt + " verified intact and committed as restore source. Restoring from it would lose ~" +
+      snap.dataLossHours + "h of orders; no rollback yet.", null, { snapshotId, dataLossHours: snap.dataLossHours });
+    setSnapMsg("Snapshot " + snap.takenAt + " verified intact. Restoring from it would lose ~" + snap.dataLossHours + "h of orders (no rollback yet).", "ok");
   }
   updateClock();
   renderSnapshots();
@@ -1213,6 +1249,11 @@ function buildHypothesisReport() {
     lossLine = ev.maxDataLossHours
       ? "Data-loss limit: no snapshot was committed in this run, so there is no actual data loss to compare with your limit of ≤" + ev.maxDataLossHours + "h."
       : "Data-loss limit: none was chosen.";
+  } else if (!rollbackDone()) {
+    const h = committed.dataLossHours;
+    lossLine = "Data-loss limit " + (ev.maxDataLossHours ? "not tested yet: you accepted ≤" + ev.maxDataLossHours + "h; " : "none was chosen; ") +
+      "the committed snapshot " + snapshotById(committed.snapshotId).takenAt + " would lose ~" + h +
+      "h of orders if restored, but nothing was restored from it, so there is no actual data loss to compare.";
   } else {
     const h = committed.dataLossHours;
     lossLine = !ev.maxDataLossHours ? "Data-loss limit: none was chosen; rolling back to the committed snapshot " + snapshotById(committed.snapshotId).takenAt + " lost ~" + h + "h of orders."
@@ -1223,8 +1264,9 @@ function buildHypothesisReport() {
     believed, correct: !believed ? null : believed.integrity === "intact",
     maxDataLossHours: ev.maxDataLossHours, isDefault: ev.isDefault,
     unchanged: believed === null && ev.maxDataLossHours === null,
-    actualLossHours: committed ? committed.dataLossHours : null,
-    withinLimit: committed ? committed.dataLossHours <= ev.maxDataLossHours : null,
+    // Null until a real rollback happened: a chosen source proves nothing about loss.
+    actualLossHours: committed && rollbackDone() ? committed.dataLossHours : null,
+    withinLimit: committed && rollbackDone() ? committed.dataLossHours <= ev.maxDataLossHours : null,
     lines: [snapshotLine, lossLine, "The hypothesis never affects the score."]
   };
 }
@@ -1475,7 +1517,8 @@ function renderInjectStrip() {
                     committed snapshot, best = least loss among intact
                     snapshots. Critical services never passed → 0.
      Restore order  150 × restored / 8 − 50 × failed restores, minimum 0.
-     Proven working 250 × verified / 8.
+     Proven working 250 × verified / 8 (currently verified: a failed
+                    dependency drops the services built on it).
    Gaps found are NOT scored (audit H7: picking the poisoned backup must never
    pay). They stay in the debrief and the checklist.
    scoreEvidence() turns the same log into one proof line per component.
@@ -1496,6 +1539,10 @@ const DATA_LOSS_CAP_HOURS = 96, MISTAKE_COST = 50;
    App Server/Database is kept as it was. */
 const SCORE_PAR_SECONDS = 310, SCORE_PAR_HEAVY_SECONDS = 335;
 const HEAVY_FALSE_GREENS = ["app", "database"];
+
+/* D3: true once at least one service was restored. Until then a chosen
+   snapshot is only a source: nothing was rolled back and no data was lost. */
+const rollbackDone = () => ENGINE.log.some(e => e.type === "RESTORE_SUCCEEDED");
 
 /* True when a snapshot was committed in this drill (a 0h snapshot also counts). */
 function snapshotCommitted() {
@@ -1529,23 +1576,39 @@ function computeScore() {
   const par = scorePar();
   const gapsFound = new Set(L.filter(e => e.type === "INJECT_FIRED").map(e => e.gapId)).size;
   const extraSeconds = L.filter(e => e.type === "RESTORE_SUCCEEDED").reduce((a, e) => a + (e.extraSeconds || 0), 0);
-  const critEvent = L.find(e => e.type === "CRITICAL_SERVICES_VERIFIED");
-  const criticalVerified = !!critEvent;
+  // Replay the log: a test adds "verified", a failed test or an invalidation takes it away.
+  const critIds = criticalServices();
+  const verified = new Set();
+  let criticalVerified = false, tCritical = null, criticalEverAt = null;
+  L.forEach(e => {
+    if (e.type === "SERVICE_VERIFIED") verified.add(e.serviceId);
+    else if (e.type !== "SERVICE_INVALIDATED" && e.type !== "SMOKE_TEST_FAILED") return;
+    else verified.delete(e.serviceId);
+    const complete = critIds.every(id => verified.has(id));
+    if (complete && !criticalVerified) { criticalVerified = true; tCritical = e.simTime; criticalEverAt = e.simTime; }
+    // Once the critical set is no longer complete, the old moment no longer scores: live runs keep ticking from now.
+    if (!complete) { criticalVerified = false; tCritical = null; }
+  });
   const live = ENGINE.phase === "running";
-  const tCritical = critEvent ? critEvent.simTime : null;
   // Idle shows 0; a running drill shows its value so far; ended without the criticals = the whole clock.
   const t = tCritical ?? (live ? simNow() : DRILL_DURATION_SECONDS);
   const clampTime = v => Math.round(Math.max(0, Math.min(SCORE_MAX_TIME, v)));
   const timePts = criticalVerified || live ? clampTime(SCORE_MAX_TIME * (1 - (Math.max(t, par) - par) / (DRILL_DURATION_SECONDS - par))) : 0;
   const dataPts = restored && (criticalVerified || live) ? clampTime(SCORE_MAX_DATA * (1 - (hours - best) / (DATA_LOSS_CAP_HOURS - best))) : 0;
   const mistakePts = Math.max(0, Math.round(SCORE_MAX_MISTAKES * restored / SERVICES.length - MISTAKE_COST * failed));
-  const verifiedIds = [...new Set(L.filter(e => e.type === "SERVICE_VERIFIED").map(e => e.serviceId))];
-  const verifyPts = Math.round(SCORE_MAX_VERIFY * verifiedIds.length / SERVICES.length);
+  const verifyPts = Math.round(SCORE_MAX_VERIFY * verified.size / SERVICES.length);
   return {
     total: timePts + dataPts + mistakePts + verifyPts, // the total is exactly the component sum
     timePts, dataPts, mistakePts, verifyPts,
-    inputs: { failed, restored, hours, best, par, gapsFound, extraSeconds, paidNow: ENGINE.injectPaidNow, verifiedIds, tCritical, timeScored: t, criticalVerified, live }
+    inputs: { failed, restored, hours, best, par, gapsFound, extraSeconds, paidNow: ENGINE.injectPaidNow, verifiedIds: [...verified], tCritical, criticalEverAt, timeScored: t, criticalVerified, live }
   };
+}
+
+/* The dependency whose failed smoke test dropped a verified service back to unverified, when that came after its last passed test. */
+function invalidatedBy(serviceId) {
+  const at = ENGINE.log.findLastIndex(e => (e.type === "SERVICE_VERIFIED" || e.type === "SERVICE_INVALIDATED") && e.serviceId === serviceId);
+  const e = ENGINE.log[at];
+  return e && e.type === "SERVICE_INVALIDATED" ? e.causedBy : null;
 }
 
 function computeVerdicts() {
@@ -1555,7 +1618,9 @@ function computeVerdicts() {
     const success = L.find(e => e.type === "RESTORE_SUCCEEDED" && e.serviceId === svc.id);
     const extra = success ? success.extraSeconds : 0;
     const state = status === "down" ? "still down"
-      : status === "unverified" ? "restored but never smoke-tested (unverified)"
+      : status === "unverified" ? invalidatedBy(svc.id)
+        ? "verified, then invalidated because " + nameOf(invalidatedBy(svc.id)) + " failed its smoke test, and not tested again since"
+        : "restored but never smoke-tested (unverified)"
       : status === "smoke-failed" ? "smoke test failed and never repaired"
       : null;
     let verdict, reason;
@@ -1575,7 +1640,7 @@ function computeVerdicts() {
 function finishDrill(reason) {
   if (ENGINE.phase !== "running") return;
   // Guard: a player finish needs every critical service verified, even via programmatic/keyboard paths.
-  if (reason === "player" && !ENGINE.criticalVerifiedLogged) {
+  if (reason === "player" && !criticalsVerifiedNow()) {
     logEvent("FINISH_REJECTED", "system", "Finish ignored: not all critical services are verified yet.");
     return;
   }
@@ -1705,7 +1770,8 @@ function renderSnapshots() {
   const host = document.getElementById("snapshotList");
   host.replaceChildren();
   SNAPSHOTS.forEach(s => {
-    const state = ENGINE.snapshots[s.id];
+    // The chosen snapshot is the only "selected" one; unusable cards stay quarantined.
+    const state = s.id === ENGINE.chosenSnapshotId ? "selected" : ENGINE.snapshots[s.id] === "unusable" ? "unusable" : "open";
     // C2: before verification every card shows the same UNVERIFIED pill + raw evidence.
     const pill = state === "unusable" ? s.integrity : "unverified";
     const pillText = state === "unusable" ? s.integrity.toUpperCase() + " · QUARANTINED"
@@ -1753,7 +1819,8 @@ const COMPONENTS = [
     formula: () => "350 × (1 − (t − par) / (600 − par)), at least 0 · t = sim seconds until all critical services are verified · par = " + scorePar() + "s" +
       (scorePar() === SCORE_PAR_HEAVY_SECONDS ? " (false green on App Server or Database)" : ""),
     value: s => s.inputs.criticalVerified ? "critical verified at T+" + fmt(s.inputs.tCritical) + " (par " + fmt(s.inputs.par) + ")"
-      : s.inputs.live ? "not yet · elapsed T+" + fmt(s.inputs.timeScored) : "never verified · 0 pts",
+      : s.inputs.live ? "not yet · elapsed T+" + fmt(s.inputs.timeScored) + (s.inputs.criticalEverAt ? " (was verified at T+" + fmt(s.inputs.criticalEverAt) + ", then invalidated)" : "")
+      : s.inputs.criticalEverAt ? "verified at T+" + fmt(s.inputs.criticalEverAt) + ", then invalidated · 0 pts" : "never verified · 0 pts",
     evidence: s => {
       const L = ENGINE.log;
       if (s.inputs.criticalVerified) {
@@ -1762,17 +1829,23 @@ const COMPONENTS = [
       }
       const pending = criticalServices().filter(id => !isVerified(id));
       return s.inputs.live
-        ? "Critical services not verified yet · elapsed T+" + fmt(s.inputs.timeScored) + (pending.length ? " · waiting on " + list(pending.map(nameOf)) : "")
-        : "Critical services were never verified by the end: " + list(pending.map(nameOf)) + " left unverified";
+        ? "Critical services not verified yet · elapsed T+" + fmt(s.inputs.timeScored) + (pending.length ? " · waiting on " + list(pending.map(nameOf)) : "") +
+          (s.inputs.criticalEverAt ? " · all were verified at T+" + Math.round(s.inputs.criticalEverAt) + "s, then a failed dependency invalidated " + list(pending.map(nameOf)) : "")
+        : s.inputs.criticalEverAt
+          ? "Critical services were all verified at T+" + Math.round(s.inputs.criticalEverAt) + "s, then a failed dependency invalidated them: " + list(pending.map(nameOf)) + " left unverified at the end"
+          : "Critical services were never verified by the end: " + list(pending.map(nameOf)) + " left unverified";
     } },
   { key: "dataPts", label: "Backup choice", max: SCORE_MAX_DATA,
     formula: () => "250 × (1 − (h − best) / (96 − best)) · h = hours of orders lost by the committed snapshot · best intact snapshot = " + bestIntactHours() + "h",
     value: s => !snapshotCommitted() ? (s.inputs.live ? "no snapshot committed yet" : "no snapshot committed · 0 pts")
-      : "~" + s.inputs.hours + "h of orders (best intact " + s.inputs.best + "h)",
+      : s.inputs.restored ? "~" + s.inputs.hours + "h of orders (best intact " + s.inputs.best + "h)"
+      : "would lose ~" + s.inputs.hours + "h if restored · nothing restored yet",
     evidence: s => {
       const L = ENGINE.log;
       const sel = L.filter(e => e.type === "SNAPSHOT_SELECTED").pop();
-      return sel ? "Committed snapshot " + snapshotById(sel.snapshotId).takenAt + " · ~" + sel.dataLossHours + "h of orders lost · least possible on this seed " + s.inputs.best + "h" : "No snapshot committed";
+      return !sel ? "No snapshot committed"
+        : s.inputs.restored ? "Committed snapshot " + snapshotById(sel.snapshotId).takenAt + " · ~" + sel.dataLossHours + "h of orders lost · least possible on this seed " + s.inputs.best + "h"
+        : "Restore source " + snapshotById(sel.snapshotId).takenAt + " committed · nothing restored from it yet, so no data lost · restoring would lose ~" + sel.dataLossHours + "h of orders (least possible on this seed " + s.inputs.best + "h)";
     } },
   { key: "mistakePts", label: "Restore order", max: SCORE_MAX_MISTAKES,
     formula: () => "150 × services restored / " + SERVICES.length + " − 50 × failed restores (dependencies missing), at least 0",
@@ -1823,7 +1896,7 @@ function renderScore() {
     cell.querySelector(".why").textContent = c.value(s);
   });
   const finishBtn = document.getElementById("finishBtn");
-  finishBtn.disabled = !(ENGINE.phase === "running" && ENGINE.criticalVerifiedLogged);
+  finishBtn.disabled = !(ENGINE.phase === "running" && criticalsVerifiedNow());
 }
 
 /* The one decision that cost this run the most: read from the log, in seconds
@@ -1863,8 +1936,8 @@ function renderFinal(score) {
     '<div class="fmid">' + esc(ev[c.key]) + "</div><b>" + score[c.key] + " / " + c.max + "</b></div>").join("") +
     '<div class="frow sum"><div><b>Total</b><span class="fwhy">Sum of the four components</span></div><div class="fmid"></div><b>' + score.total + " / 1000</b></div>";
   document.getElementById("finalStats").innerHTML =
-    "<div><span>Time to critical services verified</span><b>" + (v.criticalVerified ? fmt(v.tCritical) : "never reached") + "</b></div>" +
-    "<div><span>Hours lost (least possible " + v.best + "h)</span><b>" + (snapshotCommitted() ? "~" + v.hours + "h of orders" : "no snapshot committed") + "</b></div>" +
+    "<div><span>Time to critical services verified</span><b>" + (v.criticalVerified ? fmt(v.tCritical) : v.criticalEverAt ? "not at the end (was " + fmt(v.criticalEverAt) + ", then invalidated)" : "never reached") + "</b></div>" +
+    "<div><span>Hours lost (least possible " + v.best + "h)</span><b>" + (v.restored ? "~" + v.hours + "h of orders" : snapshotCommitted() ? "none yet (source chosen; restoring would lose ~" + v.hours + "h)" : "no snapshot committed") + "</b></div>" +
     "<div><span>Services restored</span><b>" + v.restored + " of " + SERVICES.length + "</b></div>" +
     "<div><span>Failed restores</span><b>" + v.failed + "</b></div>" +
     "<div><span>Gaps found (not scored; at most " + MAX_REACHABLE_GAPS + " of " + GAPS.length + " can appear in one run)</span><b>" + v.gapsFound + "</b></div>" +
@@ -1939,7 +2012,9 @@ function buildDebrief() {
   const selected = L.filter(e => e.type === "SNAPSHOT_SELECTED").pop();
   if (selected) {
     slow.push({ kind: "rollback", simTime: selected.simTime,
-      text: "Restore source: snapshot " + snapshotById(selected.snapshotId).takenAt + " (committed " + at(selected) + "). Rolling back loses ~" + selected.dataLossHours + "h of orders." });
+      text: rollbackDone()
+        ? "Restore source: snapshot " + snapshotById(selected.snapshotId).takenAt + " (committed " + at(selected) + "). Rolling back loses ~" + selected.dataLossHours + "h of orders."
+        : "Restore source: snapshot " + snapshotById(selected.snapshotId).takenAt + " (committed " + at(selected) + "). No rollback yet: nothing was restored from it; restoring would lose ~" + selected.dataLossHours + "h of orders." });
   }
   slow.sort((a, b) => a.simTime - b.simTime);
 
@@ -1972,7 +2047,9 @@ function debriefLines(d) {
   // Only when true: an all-verified run gets no line here.
   if (d.unverified.length) out.push("Left unverified when the drill ended: " + list(d.unverified) + ".");
   out.push(d.hasSurcharge ? "Inject surcharges were paid on some restores." : "No inject surcharges were paid.");
-  out.push(d.rollback ? "Rolled back to a snapshot that loses ~" + d.rollback.dataLossHours + "h of orders."
+  out.push(d.rollback
+    ? rollbackDone() ? "Rolled back to a snapshot that loses ~" + d.rollback.dataLossHours + "h of orders."
+      : "Restore source chosen, no rollback yet: nothing was restored, so no data was lost (restoring would lose ~" + d.rollback.dataLossHours + "h of orders)."
     : "No snapshot was committed.");
   return out;
 }
@@ -2110,7 +2187,7 @@ function buildAiDebriefPrompt() {
   return "You review an incident-restore drill. Everything below is a simulated exercise.\n" +
     "EVENT LOG OF THIS RUN:\n" + lines.join("\n") + "\n" +
     "SCORE OUT OF 1000: " + score.total + " (time to live " + score.timePts + "/350, backup choice " + score.dataPts +
-    "/250 with " + score.inputs.hours + "h of orders lost, restore order " + score.mistakePts + "/150, proven working " + score.verifyPts + "/250).\n" +
+    "/250 with " + (rollbackDone() ? score.inputs.hours + "h of orders lost" : "no rollback yet, so no data lost; restoring would lose " + score.inputs.hours + "h") + ", restore order " + score.mistakePts + "/150, proven working " + score.verifyPts + "/250).\n" +
     // K2/N10: the engine names the costliest decision; the model quotes it instead of guessing.
     "COSTLIEST DECISION (computed by the engine, shown on the result screen): " + costliestDecision().text + " — " +
     costliestDecision().seconds + " simulated seconds, " + costliestDecision().points + " points.\n" +
@@ -2256,7 +2333,9 @@ function buildChecklistMarkdown() {
   md.push("");
   md.push("## Data lost");
   md.push(d.rollback
-    ? "- Rolled back to snapshot " + snapshotById(d.rollback.snapshotId).takenAt + ": ~" + d.rollback.dataLossHours + "h of orders lost."
+    ? rollbackDone()
+      ? "- Rolled back to snapshot " + snapshotById(d.rollback.snapshotId).takenAt + ": ~" + d.rollback.dataLossHours + "h of orders lost."
+      : "- Restore source chosen: snapshot " + snapshotById(d.rollback.snapshotId).takenAt + ". No rollback yet: nothing was restored, so no data was lost; restoring would lose ~" + d.rollback.dataLossHours + "h of orders."
     : "- No snapshot was committed.");
   md.push("");
   md.push("## Checklist");
@@ -2265,7 +2344,7 @@ function buildChecklistMarkdown() {
   md.push("");
   md.push("## Decisions in this drill");
   const quoted = new Set(["RESTORE_FAILED", "RESTORE_BLOCKED", "SNAPSHOT_VERIFICATION_FAILED", "SNAPSHOT_SELECTED",
-    "INJECT_FIRED", "RESTORE_SUCCEEDED", "SMOKE_TEST_FAILED", "SERVICE_REPAIRED", "SERVICE_VERIFIED", "CRITICAL_SERVICES_VERIFIED"]);
+    "INJECT_FIRED", "RESTORE_SUCCEEDED", "SMOKE_TEST_FAILED", "SERVICE_REPAIRED", "SERVICE_VERIFIED", "SERVICE_INVALIDATED", "CRITICAL_SERVICES_VERIFIED"]);
   L.filter(e => quoted.has(e.type)).forEach(e => md.push("- " + at(e) + " " + e.type + " — " + e.detail));
   md.push("");
   md.push("_This checklist comes from a simulated exercise. It is security education material, not proof that any real backup is ready._");

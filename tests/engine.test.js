@@ -63,8 +63,9 @@ function load(search = "") {
   };
   sandbox.window = sandbox; sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(m[1] + "\n;globalThis.__api = {ENGINE, SERVICES, SNAPSHOTS, SEED, computeScore, startDrill, clickService, selectSnapshot, finishDrill, updateClock};", sandbox);
+  vm.runInContext(m[1] + "\n;globalThis.__api = {ENGINE, SERVICES, SNAPSHOTS, SEED, computeScore, startDrill, clickService, selectSnapshot, finishDrill, updateClock, renderScore, buildDebrief, debriefLines, buildChecklistMarkdown, buildHypothesisReport, scoreEvidence, computeVerdicts};", sandbox);
   sandbox.__api.__advance = ms => { now += ms; }; // moves the fake clock
+  sandbox.__api.__byId = byId; // fake elements, e.g. the Finish button
   sandbox.__api.__engine = vm.runInContext("ENGINE", sandbox); // const bindings are not sandbox properties
   return sandbox.__api;
 }
@@ -125,6 +126,81 @@ expectScore("careful path, one-minute pace: 946", carefulPath, pace(1), CLICKS.c
   a.__advance(10 * 60 * 1000 + 1000);
   a.updateClock();
   check("idle drill (clock runs out) score", a.computeScore().total, 0);
+}
+
+// D1: a failed smoke test invalidates the verified services built on it.
+{
+  const a = load(""); const K = pacer(0);
+  const sel = s => s.filter(x => x.integrity === "intact").sort((x, y) => x.dataLossHours - y.dataLossHours)[0].id;
+  a.startDrill(); a.selectSnapshot(sel(a.SNAPSHOTS));
+  for (const id of ORDER) K(a, id);
+  for (const id of ORDER.filter(x => x !== "queue")) K(a, id);
+  const before = a.computeScore();
+  check("D1 web verified before queue test", status(a).web, "verified");
+  K(a, "queue"); // the false green fails
+  const after = a.computeScore();
+  check("D1 web unverified after queue failed", status(a).web, "unverified");
+  check("D1 score drops when web is invalidated", after.total < before.total && after.verifyPts === 188 && !after.inputs.criticalVerified, true);
+  check("D1 Finish button disabled", a.__byId.finishBtn.disabled, true);
+  const msg = a.__byId.graphMsg.textContent;
+  check("L-fix graph message names the failure, the repair and the invalidated dependent",
+    /Job Queue SMOKE TEST FAILED/.test(msg) && /Click the card to repair/.test(msg) && /Web Frontend is no longer verified/.test(msg), true);
+  // The pacer holds the fake clock still, so the live time is read before and after moving it on 10s.
+  a.__advance(10 * 1000);
+  const later = a.computeScore();
+  check("L-fix tCritical cleared and the live clock ticks after invalidation",
+    String(after.inputs.tCritical) + "/" + (before.inputs.tCritical !== null) + "/" + (later.inputs.timeScored === after.inputs.timeScored + 10) +
+      "/" + (later.timePts < after.timePts) + "/" + String(after.inputs.criticalEverAt === before.inputs.tCritical),
+    "null/true/true/true/true");
+  check("L-fix verdict says verified then invalidated",
+    /verified, then invalidated because Job Queue failed its smoke test, and not tested again since/.test(
+      a.computeVerdicts().find(v => v.serviceId === "web").reason), true);
+  a.finishDrill("player");
+  check("D1 finishDrill('player') rejected", a.__engine.phase, "running");
+  const inv = a.__engine.log.filter(e => e.type === "SERVICE_INVALIDATED");
+  check("D1 SERVICE_INVALIDATED logged for web, caused by queue",
+    inv.length === 1 && inv[0].serviceId === "web" && inv[0].causedBy === "queue", true);
+  K(a, "web"); // still blocked while queue is smoke-failed
+  check("D1 web test blocked while queue is smoke-failed", status(a).web + "/" + a.computeScore().inputs.restored, "unverified/8");
+  K(a, "queue"); K(a, "queue"); // repair, then the retest passes
+  check("D1 finish still disabled until web is retested", a.__byId.finishBtn.disabled, true);
+  K(a, "web");
+  check("D1 web verified again after recheck", status(a).web, "verified");
+  const rec = a.computeScore();
+  check("D1 proven-working points and Finish recover after recheck", rec.verifyPts > after.verifyPts && rec.inputs.criticalVerified, true);
+  check("D1 drill ends by itself once all 8 are verified again", a.__engine.phase, "ended");
+  check("D1 CRITICAL_SERVICES_VERIFIED logged twice", a.__engine.log.filter(e => e.type === "CRITICAL_SERVICES_VERIFIED").length, 2);
+  a.finishDrill("player");
+  check("D1 finish accepted after recheck", a.__engine.phase, "ended");
+}
+
+// D2: choosing another intact snapshot replaces the chosen one.
+{
+  const a = load(""); a.startDrill();
+  const intact = a.SNAPSHOTS.filter(x => x.integrity === "intact").map(x => x.id);
+  a.selectSnapshot(intact[0]); a.selectSnapshot(intact[1]); a.selectSnapshot(intact[0]);
+  const snaps = a.__engine.snapshots;
+  check("D2 A -> B -> A ends with A chosen", a.__engine.chosenSnapshotId, intact[0]);
+  check("D2 exactly one selected", Object.values(snaps).filter(x => x === "selected").length, 1);
+}
+
+// D3: a chosen snapshot is not a rollback, so nothing may claim data was lost.
+{
+  const a = load(""); a.startDrill();
+  a.selectSnapshot(bestIntact(a).id);
+  a.__advance(10 * 60 * 1000 + 1000); a.updateClock();
+  const d = a.buildDebrief();
+  const texts = [a.debriefLines(d).join(" "), d.slow.map(x => x.text).join(" "), a.buildHypothesisReport().lines.join(" "),
+    a.scoreEvidence().dataPts, a.buildChecklistMarkdown().split("## Data lost")[1].split("##")[0]];
+  check("D3 nothing restored", a.computeScore().inputs.restored, 0);
+  check("D3 no text claims a rollback / loss happened", texts.some(t => /rolled back|Rolling back|of orders lost/i.test(t)), false);
+  check("D3 texts say what restoring would lose", texts.every(t => /would lose/i.test(t)), true);
+  const h = a.buildHypothesisReport();
+  check("D3 hypothesis has no actual loss yet", String(h.actualLossHours) + "/" + String(h.withinLimit), "null/null");
+  check("D3 dataPts stays 0", a.computeScore().dataPts, 0);
+  // After a real restore the wording is the actual one again.
+  const b = load(""); b.startDrill(); b.selectSnapshot(bestIntact(b).id); pacer(0)(b, "network");
+  check("D3 after a restore the debrief says rolled back", /Rolled back to a snapshot that loses/.test(b.debriefLines(b.buildDebrief()).join(" ")), true);
 }
 
 console.log(failed ? failed + " check(s) FAILED" : "All checks passed.");
