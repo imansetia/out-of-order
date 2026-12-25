@@ -7,411 +7,1284 @@
 <title>Out of Order — Everything is out of order. Put it back, in order.</title>
 <style>
   :root {
-    --bg: #0b0f14;
-    --panel: #11171f;
-    --panel-2: #161d27;
-    --line: #232c38;
-    --text: #dbe4ee;
-    --muted: #8695a8;
-    --down: #ef5350;
-    --down-bg: rgba(239, 83, 80, 0.14);
-    --intact: #2fbf71;
-    --intact-bg: rgba(47, 191, 113, 0.14);
-    --corrupt: #e5a53a;
-    --corrupt-bg: rgba(229, 165, 58, 0.14);
-    --poison: #c655d6;
-    --poison-bg: rgba(198, 85, 214, 0.14);
-    --info: #4aa3e8;
-    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --bg: #0f1114;
+    --surface: #171a1f;
+    --surface-2: #1e2229;
+    --surface-3: #121519;
+    --line: #2d323b;
+    --line-strong: #3f4652;
+    --ink: #f4f1e8;
+    --muted: #a6a194;
+    --amber: #f5b301;
+    --amber-dark: #9c7200;
+    --amber-ink: #101214;
+    --green: #009e73;
+    --green-bg: rgba(0, 158, 115, 0.14);
+    --verm: #d55e00;
+    --verm-bg: rgba(213, 94, 0, 0.16);
+    --yellow: #f0e442;
+    --red: #c1271b;
+    --red-bg: rgba(193, 39, 27, 0.16);
+    --blue: #56b4e9;
+    --paper: #f7f2e4;
+    --paper-ink: #1a1712;
+    --paper-muted: #5a5348;
+    --radius: 3px;
+    --cond: "Arial Narrow", "Helvetica Neue Condensed", "Roboto Condensed", Arial, sans-serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
   }
+
   * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--sans); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   }
-  header {
-    display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px;
-    padding: 14px 24px;
+
+  :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  /* ---------- APP SHELL (1280x720 zero-scroll cockpit during play) ---------- */
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  @media (min-width: 1024px) {
+    body[data-phase="idle"] .app-shell,
+    body[data-phase="running"] .app-shell {
+      height: 100vh;
+      overflow: hidden;
+    }
+  }
+
+  /* ---------- TOP NAVBAR (58px precision operations strip) ---------- */
+  header.topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 7px 16px;
+    min-height: 58px;
+    background: var(--surface-3);
     border-bottom: 1px solid var(--line);
-    background: var(--panel);
+    position: relative;
+    z-index: 20;
   }
-  header h1 { margin: 0; font-size: 22px; letter-spacing: 0.3px; }
-  header .subtitle { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
-  .sim-badge {
-    margin-left: auto;
-    padding: 6px 12px;
-    border: 1px solid var(--corrupt);
-    border-radius: 999px;
-    background: var(--corrupt-bg);
-    color: var(--corrupt);
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
+  @media (min-width: 1120px) {
+    header.topbar { flex-wrap: nowrap; height: 58px; padding: 0 16px; }
   }
-  .clock {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px;
-  }
-  @media (max-width: 480px) {
-    header { padding: 10px 12px; gap: 10px 14px; }
-    header h1 { font-size: 19px; }
-    .clock { width: 100%; }
-    .clock .value { min-width: 118px; font-size: 26px; padding: 6px 10px; }
-    button.start { padding: 10px 14px; font-size: 14px; }
-    main { padding: 10px 12px 20px; }
-  }
-  .clock .value {
-    font: 600 34px/1 var(--mono);
-    font-variant-numeric: tabular-nums;
-    padding: 8px 14px;
-    border-radius: 8px;
-    background: var(--panel-2);
-    border: 1px solid var(--line);
-    color: var(--intact);
-    min-width: 150px;
-    text-align: center;
-  }
-  .clock .value.warn { color: var(--corrupt); border-color: var(--corrupt); }
-  .clock .value.crit { color: var(--down); border-color: var(--down); }
-  .clock .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
-  button.start {
-    padding: 12px 26px;
-    border: 0; border-radius: 8px;
-    background: var(--down); color: #fff;
-    font: 700 15px system-ui, sans-serif;
-    cursor: pointer;
-  }
-  button.start:hover:not(:disabled) { filter: brightness(1.12); }
-  button.start.nudge { animation: nudge 0.9s ease-in-out 2; }
-  @keyframes nudge { 50% { transform: scale(1.12); box-shadow: 0 0 0 6px rgba(239, 83, 80, 0.35); } }
-  button.start:disabled { background: var(--line); color: var(--muted); cursor: default; }
-  /* One column: the graph needs the full page width so its text never scales
-     below 1:1 (cards are 18px/14px in SVG units). Found while fixing H2/H4. */
-  main {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "scenario" "graph" "injects" "snapshots" "log" "results";
-    gap: 14px 16px;
-    padding: 14px 24px 24px;
-  }
-  section[hidden] { display: none; }
-  section {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 14px 16px;
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     min-width: 0;
   }
-  section h2 {
-    margin: 0 0 10px;
-    font-size: 12px;
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    background: var(--amber);
+    color: var(--amber-ink);
+    font: 700 15px/1 var(--mono);
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius);
+    flex: none;
+    letter-spacing: -0.04em;
+  }
+  .brand h1 {
+    margin: 0;
+    font: 700 20px/1 var(--cond);
     text-transform: uppercase;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.07em;
+    color: var(--ink);
+  }
+  .brand .subtitle {
+    margin: 3px 0 0;
+    font: 12px/1 var(--mono);
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .sim-badge {
+    padding: 2px 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: 2px;
+    color: var(--amber);
+    font: 700 10px/1.2 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+
+  /* Phase Stepper */
+  .stepper {
+    display: none;
+    align-items: center;
+    gap: 3px;
+    margin-left: 4px;
+    font: 600 10.5px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    flex: none;
+  }
+  @media (min-width: 1160px) { .stepper { display: flex; } }
+  .stepper .step {
+    padding: 5px 6px;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    color: var(--muted);
+    background: var(--surface);
+    white-space: nowrap;
+  }
+  .stepper .step.done {
+    border-color: var(--green);
+    color: var(--green);
+    background: var(--green-bg);
+  }
+  .stepper .step.active {
+    border-color: var(--amber);
+    background: var(--amber);
+    color: var(--amber-ink);
+    font-weight: 700;
+  }
+
+  /* Topbar Right Telemetry & CTAs */
+  .topbar-right {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+  }
+  @media (min-width: 1120px) {
+    .topbar-right { flex-wrap: nowrap; flex: none; }
+  }
+  @media (max-width: 600px) {
+    .topbar-right { margin-left: 0; width: 100%; }
+    .kpi-mini { padding-right: 8px; }
+    .clock-box { min-width: 96px; }
+    .clock-box .value { font-size: 22px; }
+    button.btn-lever { padding: 0 12px; font-size: 14px; }
+  }
+  .kpi-mini {
+    text-align: right;
+    line-height: 1.1;
+    padding-right: 10px;
+    border-right: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .kpi-mini .k {
+    display: block;
+    font: 600 10px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
     color: var(--muted);
   }
-  .scenario { grid-area: scenario; display: grid; grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr); gap: 10px 28px; align-items: start; }
-  .injects { grid-area: injects; }
-  .results { grid-area: results; }
-  .scenario .brief { min-width: 0; }
-  .scenario .lede { margin: 0; color: var(--text); font-size: 15px; }
-  .scenario .more { margin-top: 6px; color: var(--muted); font-size: 13px; }
-  .scenario .more summary { cursor: pointer; color: var(--info); }
-  .scenario .more p { margin: 8px 0 0; }
-  .scenario .more .facts { margin-top: 8px; }
-  .scenario .hypothesis { margin-bottom: 0; }
-  @media (max-width: 900px) { .scenario { grid-template-columns: minmax(0, 1fr); } }
-  button.start.finish { background: var(--panel-2); color: var(--text); border: 1px solid var(--intact); }
-  button.start.finish:disabled { border-color: var(--line); }
-  button.start.finish:not(:disabled) { background: var(--intact); color: #06130b; border-color: var(--intact); }
-  button.start.replay { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
-  button.start.replay[hidden] { display: none; }
-  .replay-row { margin-top: 16px; }
-  .scorebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 24px; border-bottom: 1px solid var(--line); background: #0d1319; }
-  .stotal { display: flex; align-items: baseline; gap: 8px; margin-right: 8px; }
-  .stotal span:first-child { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
-  .stotal b { font: 700 28px/1 var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
-  .stotal .max { color: var(--muted); font: 12px var(--mono); }
-  /* Live: one number. The component rows appear on the result screen. */
-  body[data-phase="running"] .comp, body[data-phase="idle"] .comp { display: none; }
-  body[data-phase="idle"] .stotal b { color: var(--muted); }
-  .comp { display: grid; grid-template-columns: auto auto; gap: 0 10px; min-width: 190px; }
-  .comp > span:first-child { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
-  .comp b.pts { font: 600 14px var(--mono); text-align: right; }
-  .comp .why { grid-column: 1 / -1; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .fhead { display: flex; flex-wrap: wrap; gap: 16px 40px; align-items: center; margin-bottom: 12px; }
-  .flabel { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
-  .ftotal { font: 700 40px/1.1 var(--mono); }
-  .fstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px 24px; flex: 1; min-width: 300px; }
-  .fstats div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+  .kpi-mini .v {
+    display: block;
+    margin-top: 3px;
+    font: 700 17px/1 var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .kpi-mini .v small { font-size: 11px; color: var(--muted); font-weight: 500; }
+
+  .clock-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    padding: 4px 10px 5px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    min-width: 112px;
+  }
+  .clock-box .value {
+    font: 700 28px/1 var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+  }
+  .clock-box .value.warn { color: var(--amber); }
+  .clock-box .value.crit { color: #ff5b4d; animation: pulseCrit 1s ease-in-out infinite; }
+  @keyframes pulseCrit { 50% { opacity: 0.72; } }
+  .clock-bar {
+    width: 100%;
+    height: 4px;
+    background: var(--line);
+    margin-top: 4px;
+    overflow: hidden;
+  }
+  .clock-bar i {
+    display: block;
+    height: 100%;
+    width: 100%;
+    background: var(--amber);
+    transition: width 250ms linear, background-color 250ms ease;
+  }
+  .clock-bar i.warn { background: var(--verm); }
+  .clock-bar i.crit { background: var(--red); }
+
+  /* Tactile Lever CTAs */
+  button.btn-lever {
+    appearance: none;
+    min-height: 40px;
+    padding: 0 18px;
+    border: 1px solid var(--amber);
+    border-radius: 2px;
+    background: var(--amber);
+    color: var(--amber-ink);
+    font: 700 15px/1 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    cursor: pointer;
+    box-shadow: 0 2px 0 var(--amber-dark);
+    transition: transform 80ms ease, box-shadow 80ms ease, filter 120ms ease;
+    white-space: nowrap;
+  }
+  button.btn-lever:hover:not(:disabled) { filter: brightness(1.06); }
+  button.btn-lever:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+  button.btn-lever:disabled {
+    background: var(--surface-2);
+    border-color: var(--line);
+    color: var(--muted);
+    box-shadow: none;
+    cursor: default;
+  }
+  button.btn-lever.nudge { animation: nudge 0.85s ease-in-out 2; }
+  @keyframes nudge { 50% { transform: scale(1.07); box-shadow: 0 0 0 5px rgba(245, 179, 1, 0.35); } }
+
+  button.btn-lever.finish {
+    background: var(--surface-2);
+    border-color: var(--line-strong);
+    color: var(--muted);
+    box-shadow: none;
+  }
+  button.btn-lever.finish:not(:disabled) {
+    background: var(--green);
+    border-color: var(--green);
+    color: #06140f;
+    box-shadow: 0 2px 0 #065e46;
+  }
+  button.btn-lever.ghost {
+    background: transparent;
+    border-color: var(--line-strong);
+    color: var(--ink);
+    box-shadow: none;
+  }
+  button.btn-lever.ghost:hover:not(:disabled) { border-color: var(--amber); color: var(--amber); }
+
+  /* Hidden legacy scorebar comps container (kept for engine DOM sync) */
+  .sr-score-sync { display: none; }
+
+  /* ---------- NEXT-ACTION IMPERATIVE STRIP (fixed 42px on desktop, zero layout shift) ---------- */
+  .next-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 6px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    min-height: 42px;
+  }
+  @media (min-width: 1024px) {
+    .next-strip { flex-wrap: nowrap; height: 42px; overflow: hidden; }
+  }
+  .next-badge {
+    padding: 3px 8px;
+    background: var(--amber);
+    color: var(--amber-ink);
+    font: 700 12px/1 var(--mono);
+    letter-spacing: 0.08em;
+    border-radius: 2px;
+    flex: none;
+  }
+  .next-badge.alert { background: var(--red); color: #fff; }
+  .next-text {
+    font: 600 14.5px/1.2 var(--sans);
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .graph-msg {
+    margin-left: auto;
+    font: 500 12.5px/1.2 var(--mono);
+    color: var(--muted);
+    max-width: 44ch;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
+    flex: 0 1 auto;
+  }
+  .graph-msg.fail { color: #ff8c42; }
+  .graph-msg.ok { color: #3fd1a1; }
+
+  /* ---------- MAIN OPERATIONS COCKPIT ---------- */
+  main.cockpit {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 374px;
+    gap: 12px;
+    padding: 12px 18px;
+  }
+  @media (max-width: 1023px) {
+    main.cockpit {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 12px;
+    }
+    .graph-msg { margin-left: 0; text-align: left; max-width: none; }
+  }
+  body[data-phase="ended"] main.cockpit {
+    display: block;
+    overflow-y: auto;
+    padding: 14px 18px 28px;
+  }
+  body[data-phase="ended"] .board-col,
+  body[data-phase="ended"] .rail-col {
+    display: none;
+  }
+  body[data-phase="ended"].peek-board .board-col,
+  body[data-phase="ended"].peek-board .rail-col {
+    display: flex;
+  }
+  body[data-phase="ended"].peek-board main.cockpit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 374px;
+  }
+  body[data-phase="ended"].peek-board .results {
+    display: none;
+  }
+
+  /* ---------- LEFT COLUMN: 8-SERVICE OPERATIONS BOARD ---------- */
+  .board-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+    transition: opacity 220ms ease;
+  }
+  .board-col.board-dim { opacity: 0.68; }
+
+  .board-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font: 600 12px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+  }
+  .board-head b { color: var(--ink); }
+
+  /* 4x2 Fixed-Anatomy Split-Flap Service Grid */
+  .svc-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(156px, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 1200px) {
+    .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .svc-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  .svc-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    position: relative;
+    cursor: pointer;
+    transition: border-color 140ms ease, transform 100ms ease, background-color 140ms ease;
+    text-align: left;
+    color: var(--ink);
+  }
+  .svc-card:hover { border-color: var(--amber); background: var(--surface-2); }
+  .svc-card.is-verified { cursor: default; border-color: rgba(0, 158, 115, 0.55); }
+  .svc-card.is-verified:hover { border-color: var(--green); background: var(--surface); }
+  .svc-card.is-blocked-highlight {
+    border-color: var(--verm);
+    box-shadow: inset 0 0 0 1px var(--verm);
+  }
+  .svc-card.is-ready { border-color: rgba(213, 94, 0, 0.65); }
+  .svc-card.is-failed { border-color: var(--red); border-width: 2px; padding: 9px 10px; }
+
+  .svc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .svc-stage {
+    font: 600 11px/1 var(--mono);
+    color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+  .crit-tag {
+    font: 700 10px/1 var(--mono);
+    letter-spacing: 0.08em;
+    padding: 2px 5px;
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    border-radius: 2px;
+  }
+  .svc-name {
+    font: 700 18px/1.12 var(--sans);
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Split-Flap Status Chip (word + glyph + pattern + color) */
+  .flap-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    align-self: flex-start;
+    padding: 4px 8px;
+    font: 700 13px/1 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border-radius: 2px;
+    position: relative;
+    white-space: nowrap;
+  }
+  .flap-chip::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; top: 50%;
+    height: 1px;
+    background: rgba(15, 17, 20, 0.34);
+    pointer-events: none;
+  }
+  .flap-chip.flip { animation: splitFlip 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes splitFlip {
+    0% { transform: perspective(260px) rotateX(-75deg); opacity: 0.45; }
+    100% { transform: perspective(260px) rotateX(0deg); opacity: 1; }
+  }
+
+  .flap-chip.blocked {
+    background: repeating-linear-gradient(45deg, #525866 0 5px, #434854 5px 10px);
+    color: #fff;
+    border: 1px dashed #9ca3af;
+  }
+  .flap-chip.ready {
+    background: var(--verm);
+    color: #fff;
+    border: 1px solid #964100;
+  }
+  .flap-chip.untested {
+    background: repeating-linear-gradient(45deg, var(--yellow) 0 6px, #ded12a 6px 12px);
+    color: #101214;
+    border: 2px double #101214;
+  }
+  .flap-chip.verified {
+    background: var(--green);
+    color: #06140f;
+    border: 1px solid #046348;
+  }
+  .flap-chip.failed {
+    background: repeating-linear-gradient(45deg, var(--red) 0 6px, #8c1910 6px 12px);
+    color: #fff;
+    border: 2px solid #590f09;
+  }
+
+  /* False-green angled rubber stamp */
+  .fg-stamp {
+    position: absolute;
+    right: 8px;
+    top: 32px;
+    transform: rotate(-6deg);
+    border: 2px solid var(--red);
+    background: rgba(247, 242, 228, 0.96);
+    color: var(--red);
+    font: 700 11px/1.05 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 3px 6px;
+    pointer-events: none;
+    animation: stampSlam 240ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  @keyframes stampSlam {
+    0% { transform: rotate(-12deg) scale(1.45); opacity: 0; }
+    100% { transform: rotate(-6deg) scale(1); opacity: 1; }
+  }
+
+  /* Dependencies line inside card */
+  .svc-needs {
+    font: 13px/1.3 var(--sans);
+    color: var(--muted);
+    min-height: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    align-items: center;
+  }
+  .dep-pill {
+    font: 600 11px/1.2 var(--mono);
+    padding: 1px 5px;
+    border: 1px solid var(--line-strong);
+    border-radius: 2px;
+    color: var(--muted);
+  }
+  .dep-pill.met { border-color: rgba(0, 158, 115, 0.6); color: #3fd1a1; }
+  .dep-pill.unmet { border-color: rgba(213, 94, 0, 0.6); color: #ff9c59; }
+
+  /* Card bottom action bar */
+  .svc-act {
+    margin-top: auto;
+    min-height: 36px;
+    padding: 7px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 2px;
+    background: var(--surface-3);
+    color: var(--muted);
+    font: 700 14px/1 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .svc-act.primary {
+    background: var(--amber);
+    border-color: var(--amber);
+    color: var(--amber-ink);
+    box-shadow: 0 2px 0 var(--amber-dark);
+  }
+  .svc-card:active .svc-act.primary { transform: translateY(1px); box-shadow: none; }
+  .svc-act.danger {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+  }
+  .svc-act.done {
+    background: var(--green-bg);
+    border-color: rgba(0, 158, 115, 0.45);
+    color: #3fd1a1;
+  }
+
+  /* Compact Topology Mini-Map (SVG) */
+  .dag-strip {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: none;
+  }
+  .dag-strip-label {
+    font: 700 11px/1.25 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    flex: none;
+    max-width: 112px;
+  }
+  .dag-strip-label b { display: block; color: var(--ink); margin-top: 2px; }
+  .graph-wrap { flex: 1; min-width: 0; overflow-x: auto; }
+  svg.graph-svg { display: block; width: 100%; height: 82px; min-width: 560px; }
+  .edge { fill: none; stroke: #4b5563; stroke-width: 1.8; }
+  .edge.active { stroke: var(--green); stroke-width: 2.2; }
+  .edge.blocked-edge { stroke: var(--verm); stroke-dasharray: 4 3; stroke-width: 2; }
+  .mnode { cursor: pointer; }
+  .mnode rect { fill: var(--surface-2); stroke: var(--line-strong); stroke-width: 1.5; rx: 2; }
+  .mnode.down rect { stroke: var(--verm); }
+  .mnode.unverified rect { stroke: var(--yellow); stroke-dasharray: 4 2; }
+  .mnode.smoke-failed rect { stroke: var(--red); stroke-width: 2.4; }
+  .mnode.verified rect { fill: var(--green-bg); stroke: var(--green); }
+  .mnode text { fill: var(--ink); font: 700 11px var(--mono); pointer-events: none; }
+
+  /* ---------- RIGHT COLUMN: RESERVED DECISION & INJECT RAIL (374px) ---------- */
+  .rail-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .rail-panel {
+    flex: 1;
+    min-height: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .rail-panel.takeover-active {
+    border-color: var(--red);
+    box-shadow: 0 0 0 1px var(--red);
+  }
+
+  .rail-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--surface-3);
+    border-bottom: 1px solid var(--line);
+    flex: none;
+  }
+  .rail-tab {
+    appearance: none;
+    border: 0;
+    border-right: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font: 700 12px/1 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 10px 4px;
+    min-height: 38px;
+    cursor: pointer;
+    position: relative;
+  }
+  .rail-tab:last-child { border-right: 0; }
+  .rail-tab:hover { color: var(--ink); }
+  .rail-tab[aria-selected="true"] {
+    background: var(--surface);
+    color: var(--amber);
+    box-shadow: inset 0 -2px 0 var(--amber);
+  }
+  .rail-tab .badge-ct {
+    display: inline-block;
+    margin-left: 3px;
+    padding: 1px 4px;
+    border-radius: 2px;
+    background: var(--surface-2);
+    color: var(--ink);
+    font: 700 10px/1.1 var(--mono);
+  }
+  .rail-tab .badge-ct.hot { background: var(--red); color: #fff; }
+
+  .rail-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px;
+  }
+
+  /* LOCKOUT-TAGOUT INJECT TAKEOVER CARD */
+  .loto-tag {
+    background: var(--paper);
+    color: var(--paper-ink);
+    border: 2px solid var(--red);
+    clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%);
+    margin: -12px;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    animation: tagDrop 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes tagDrop {
+    0% { transform: translateY(-10px); opacity: 0.4; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+  .loto-band {
+    background: var(--red);
+    color: #fff;
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 700 16px/1 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .loto-hole {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 2px solid rgba(255, 255, 255, 0.8);
+    flex: none;
+  }
+  .loto-body {
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+  }
+  .loto-title {
+    margin: 0;
+    font: 700 20px/1.15 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--paper-ink);
+  }
+  .loto-text { margin: 0; font-size: 14px; line-height: 1.45; color: var(--paper-ink); }
+  .loto-meta {
+    font: 12px/1.4 var(--mono);
+    color: var(--paper-muted);
+    border-top: 1px dashed #b9ae92;
+    padding-top: 8px;
+  }
+  .loto-gap {
+    font: 700 12px/1.35 var(--mono);
+    color: var(--red);
+  }
+  .loto-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 6px;
+  }
+  .loto-btn {
+    min-height: 56px;
+    padding: 8px 6px;
+    border: 2px solid var(--paper-ink);
+    border-radius: 2px;
+    font: 700 15px/1.15 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    text-align: center;
+  }
+  .loto-btn small {
+    display: block;
+    margin-top: 3px;
+    font: 600 11px/1.1 var(--mono);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .loto-btn.pay { background: var(--paper-ink); color: var(--paper); }
+  .loto-btn.pay:hover { background: #332d23; }
+  .loto-btn.defer { background: transparent; color: var(--paper-ink); }
+  .loto-btn.defer:hover { background: rgba(26, 23, 18, 0.08); }
+
+  /* Brief & Hypothesis inside Rail */
+  .brief-kicker {
+    font: 700 11px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--amber);
+    margin-bottom: 4px;
+  }
+  .brief-head {
+    margin: 0 0 6px;
+    font: 700 17px/1.2 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .brief-lede { margin: 0 0 10px; font-size: 13.5px; color: var(--ink); line-height: 1.45; }
+  .beats {
+    margin: 0 0 10px;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .beats li {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    color: var(--muted);
+  }
+  .beats li b {
+    font: 700 12px/1 var(--mono);
+    color: var(--amber);
+    flex: none;
+  }
+  .hypothesis {
+    padding: 10px;
+    border: 1px solid var(--line-strong);
+    border-left: 3px solid var(--amber);
+    background: var(--surface-2);
+    border-radius: var(--radius);
+    margin-bottom: 10px;
+  }
+  .hypothesis .hrow { display: grid; gap: 8px; }
+  .hypothesis label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font: 700 11px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .hypothesis select {
+    min-height: 36px;
+    padding: 6px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 2px;
+    background: var(--surface-3);
+    color: var(--ink);
+    font: 600 13px var(--sans);
+  }
+  .hypothesis select:disabled { opacity: 0.7; }
+  .hypothesis .hnote { margin-top: 7px; font-size: 12px; color: var(--muted); }
+
+  .ai-enable { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+  .ai-note { font-size: 12px; color: var(--muted); line-height: 1.35; }
+  .more { margin-top: 8px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
+  .more summary { cursor: pointer; color: var(--amber); font: 600 12px var(--mono); text-transform: uppercase; }
+  .more p { margin: 8px 0 6px; line-height: 1.45; }
+  .facts { display: grid; gap: 4px; margin-top: 6px; font-size: 12px; }
+  .facts b { color: var(--ink); }
+  .dir-badge {
+    margin-top: 8px;
+    padding: 6px 8px;
+    border: 1px dashed var(--line-strong);
+    font: 11px/1.35 var(--mono);
+    color: var(--muted);
+    border-radius: 2px;
+  }
+
+  /* Snapshots inside Rail */
+  .snap-intro { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; line-height: 1.4; }
+  #snapshotList { display: grid; gap: 8px; }
+  .snapshot {
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    padding: 10px;
+    background: var(--surface-2);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .snapshot.selected { border-color: var(--green); box-shadow: inset 3px 0 0 var(--green); }
+  .snapshot.unusable { opacity: 0.72; border-style: dashed; border-color: var(--red); }
+  .snapshot .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .snapshot .when { font: 700 13px var(--mono); color: var(--ink); }
+  .snapshot .field { font-size: 13px; line-height: 1.35; }
+  .snapshot .field span { display: block; font: 700 10px/1.2 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .snapshot .field span.loss { font: 400 12.5px/1.3 var(--sans); text-transform: none; letter-spacing: 0; color: var(--amber); margin-top: 2px; }
+  .snapshot .field span.loss .loss-num { font: 700 20px/1.1 var(--mono); color: var(--ink); }
+  .snapshot .evidence { color: var(--ink); font-size: 13px; }
+  .snap-btn {
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 2px;
+    background: var(--surface-3);
+    color: var(--ink);
+    font: 700 13px/1 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    align-self: flex-start;
+  }
+  .snap-btn:hover:not(:disabled) { border-color: var(--amber); color: var(--amber); }
+  .snapshot.selected .snap-btn { background: var(--green-bg); border-color: var(--green); color: #3fd1a1; cursor: default; }
+  .snap-btn:disabled { opacity: 0.5; cursor: default; }
+  .snap-btn.export { border-color: var(--amber); color: var(--amber); }
+
+  /* Pills */
+  .pill {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 2px;
+    font: 700 10px/1.2 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .pill.unverified { background: rgba(86, 180, 233, 0.16); color: var(--blue); border: 1px solid rgba(86, 180, 233, 0.4); }
+  .pill.intact, .pill.v-verified { background: var(--green-bg); color: #3fd1a1; border: 1px solid var(--green); }
+  .pill.corrupted, .pill.crit, .pill.v-degraded { background: var(--verm-bg); color: #ff9c59; border: 1px solid var(--verm); }
+  .pill.poisoned, .pill.down, .pill.v-failed { background: var(--red-bg); color: #ff7b72; border: 1px solid var(--red); }
+
+  /* Inject History inside Rail */
+  .injects .row { display: grid; gap: 8px; }
+  .inject {
+    border: 1px solid var(--red);
+    border-left: 4px solid var(--red);
+    border-radius: var(--radius);
+    padding: 10px;
+    background: var(--surface-2);
+    font-size: 13px;
+    display: grid;
+    gap: 5px;
+  }
+  .inject.empty { border-style: dashed; border-color: var(--line-strong); border-left-width: 1px; background: transparent; color: var(--muted); }
+  .inject-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .inject .tag { background: var(--red); color: #fff; font: 700 10px var(--mono); padding: 2px 5px; border-radius: 2px; }
+  .inject .src { margin-left: auto; font: 10px var(--mono); color: var(--muted); text-transform: uppercase; }
+  .inject .why { color: var(--muted); font-size: 12px; }
+  .inject .gap { color: var(--amber); font: 700 12px var(--mono); }
+  .inject .choice { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+
+  /* Compact Live Event Ticker at bottom of Right Rail */
+  .ticker-box {
+    flex: none;
+    height: 132px;
+    background: var(--surface-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .ticker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 10px;
+    border-bottom: 1px solid var(--line);
+    font: 700 11px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+  }
+  .ticker-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 10px;
+    font: 12px/1.45 var(--mono);
+  }
+  .ticker-row {
+    display: flex;
+    gap: 8px;
+    padding: 2px 0;
+    border-bottom: 1px dotted rgba(255, 255, 255, 0.06);
+  }
+  .ticker-row:last-child { border-bottom: 0; }
+  .ticker-row .t { color: var(--amber); flex: none; }
+  .ticker-row .d { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Full Log inside Log Tab */
+  .log-entries {
+    font: 12px/1.45 var(--mono);
+    display: grid;
+    gap: 4px;
+  }
+  .log-entry {
+    display: grid;
+    grid-template-columns: 54px 1fr;
+    gap: 2px 8px;
+    padding: 5px 6px;
+    background: var(--surface-2);
+    border-left: 2px solid var(--line-strong);
+  }
+  .log-entry .t { color: var(--amber); font-weight: 700; }
+  .log-entry .type { color: var(--muted); font-size: 11px; }
+  .log-entry .actor { display: none; }
+  .log-entry .detail { grid-column: 1 / -1; color: var(--ink); word-break: break-word; }
+
+  /* ---------- FIRST-VIEWPORT RESULT DEBRIEF ---------- */
+  .results {
+    max-width: 1240px;
+    margin: 0 auto;
+  }
+  .res-grid {
+    display: grid;
+    grid-template-columns: 330px minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { .res-grid { grid-template-columns: minmax(0, 1fr); } }
+
+  .res-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .res-score-card {
+    border-top: 4px solid var(--amber);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .flabel { font: 700 11px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); }
+  .ftotal { font: 700 56px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); margin-top: 4px; }
+  .verdict-stamp {
+    align-self: flex-start;
+    padding: 3px 8px;
+    border: 2px solid var(--amber);
+    color: var(--amber);
+    font: 700 13px/1 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    transform: rotate(-2deg);
+  }
+  .fcost { font: 600 14px/1.4 var(--sans); color: var(--ink); margin-top: 4px; }
+  .fstats { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .fstats div { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
   .fstats span { color: var(--muted); }
-  .fnext { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin: 4px 0 10px; }
-  .fcost { font-size: 16px; font-weight: 600; max-width: 90ch; }
-  .frow { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 1.4fr) auto; gap: 16px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
-  .frow .fwhy { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
-  .frow .fmid { color: var(--muted); text-align: right; }
-  .frow.sum { border-top: 2px solid var(--line); font-size: 16px; }
-  .results h3 { margin: 16px 0 8px; font-size: 13px; }
-  .legend-inline { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 10px; }
+  .fstats b { font-family: var(--mono); color: var(--ink); text-align: right; }
+
+  .res-actions { display: grid; gap: 8px; margin-top: 4px; }
+  .res-actions .btn-lever { width: 100%; min-height: 46px; }
+
+  .decomp-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 640px) { .decomp-grid { grid-template-columns: minmax(0, 1fr); } }
+  .decomp-card {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 11px 12px;
+  }
+  .decomp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .decomp-head b { font: 700 15px/1.2 var(--cond); text-transform: uppercase; letter-spacing: 0.05em; }
+  .decomp-head .pts { font: 700 15px/1 var(--mono); color: var(--amber); }
+  .decomp-bar { height: 7px; background: var(--line); margin: 7px 0; overflow: hidden; }
+  .decomp-bar i { display: block; height: 100%; background: var(--green); transition: width 450ms ease; }
+  .decomp-ev { font: 12.5px/1.35 var(--mono); color: var(--ink); }
+  .decomp-f { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+  .results h3 {
+    margin: 14px 0 8px;
+    font: 700 15px/1.2 var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--amber);
+  }
+  .legend-inline { font: 400 12px var(--sans); text-transform: none; letter-spacing: 0; color: var(--muted); margin-left: 8px; }
   table.verdicts { width: 100%; border-collapse: collapse; font-size: 13px; }
   table.verdicts td { padding: 6px 8px; border-top: 1px solid var(--line); }
   table.verdicts td:last-child { color: var(--muted); }
-  .pill.crit { background: var(--corrupt-bg); color: var(--corrupt); }
-  .pill.v-verified { background: var(--intact-bg); color: var(--intact); }
-  .pill.v-degraded { background: var(--corrupt-bg); color: var(--corrupt); }
-  .pill.v-failed { background: var(--down-bg); color: var(--down); }
-  .debrief-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
-  .debrief-head h3 { margin: 0; }
-  .dsrc { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 10px; }
-  .debrief h4 { margin: 14px 0 6px; font-size: 13px; }
-  .debrief ul, .debrief ol { margin: 0; padding-left: 20px; }
-  .debrief li { margin: 4px 0; font-size: 13px; }
-  .debrief .t { color: var(--info); font: 600 12px var(--mono); }
+
+  .debrief-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .dsrc { font: 400 12px var(--mono); color: var(--muted); margin-left: 8px; text-transform: none; }
+  .debrief h4 { margin: 12px 0 5px; font: 700 13px var(--mono); text-transform: uppercase; color: var(--ink); }
+  .debrief ul, .debrief ol { margin: 0; padding-left: 18px; }
+  .debrief li { margin: 4px 0; font-size: 13.5px; }
+  .debrief .t { color: var(--amber); font: 700 12px var(--mono); }
   .debrief .none { color: var(--muted); }
-  .debrief .gap-rem { color: var(--intact); }
-  .ai-text { white-space: pre-wrap; font-size: 13px; border-left: 3px solid var(--info); padding: 8px 12px; margin-top: 8px; background: var(--panel-2); border-radius: 0 8px 8px 0; }
-  button.snap-btn.export { margin-top: 0; padding: 8px 14px; font-size: 13px; border-color: var(--intact); color: var(--intact); }
-  /* Snapshot cards fill the row: two columns at 1280px, never a half-empty row. */
-  #snapshotList { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
-  @media (max-width: 760px) { #snapshotList { grid-template-columns: minmax(0, 1fr); } }
-  .hypothesis { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); font-size: 13px; }
-  .hypothesis .hrow { display: flex; flex-wrap: wrap; gap: 8px 24px; }
-  .hypothesis label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; }
-  .hypothesis select { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font: 600 13px system-ui, sans-serif; }
-  .hypothesis select:disabled { color: var(--muted); opacity: 0.8; }
-  .hypothesis .hnote { margin-top: 6px; color: var(--muted); font-size: 12px; }
-  .fnote { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
-  /* K1/N2: injects sit right under the graph at every width; once the drill
-     ended, the results stay on top (as before) without moving the injects. */
-  @media (max-width: 1000px) {
-    body[data-phase="ended"] main { grid-template-areas: "scenario" "results" "graph" "injects" "snapshots" "log"; }
-  }
-  .injects .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; align-items: start; }
-  .inject .choice { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
-  button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
-  .inject { border: 1px solid var(--poison); border-radius: 8px; padding: 10px 12px; background: var(--poison-bg); font-size: 13px; }
-  .inject.empty { border-style: dashed; border-color: var(--line); background: none; color: var(--muted); }
-  .inject-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
-  .inject .tag { background: var(--poison); color: #120614; font: 700 11px system-ui, sans-serif; padding: 1px 6px; border-radius: 4px; letter-spacing: 0.5px; }
-  .inject .src { margin-left: auto; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
-  .inject .why { color: var(--text); }
-  .inject .gap { color: var(--poison); font-weight: 600; }
-  .dir-badge { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); font-size: 12px; text-align: center; overflow-wrap: anywhere; }
-  .graph { grid-area: graph; }
-  .snapshots { grid-area: snapshots; }
-  .log { grid-area: log; }
-  .scenario .headline { font-size: 17px; font-weight: 600; margin: 0 0 6px; }
-  .scenario p { margin: 0; color: var(--text); max-width: 110ch; }
-  .scenario .facts { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 10px; color: var(--muted); font-size: 13px; }
-  .scenario .facts b { color: var(--text); font-weight: 600; }
-
-  /* graph */
-  .graph-wrap { overflow-x: auto; }
-  svg.graph-svg { display: block; width: 100%; height: auto; }
-  /* Below the graph's own width the page scrolls sideways instead of shrinking card text. */
-  @media (max-width: 1240px) { svg.graph-svg { min-width: 1236px; } }
-  .edge { fill: none; stroke: #5b6a7e; stroke-width: 1.6; }
-  .card rect {
-    fill: var(--panel-2); stroke: var(--down); stroke-width: 1.4; rx: 8;
-  }
-  .card .name { fill: var(--text); font: 700 18px system-ui, sans-serif; }
-  .card .status { fill: var(--down); font: 700 14px system-ui, sans-serif; letter-spacing: 0.2px; }
-  .card .crit { fill: var(--corrupt); font: 700 14px system-ui, sans-serif; letter-spacing: 0.4px; }
-  .card .act-bg { fill: var(--panel); stroke: var(--line); }
-  .card .act { fill: var(--text); font: 600 14px system-ui, sans-serif; }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; color: var(--muted); font-size: 12px; }
-  .legend .arrow { color: #8fa1b8; }
-  .card { cursor: pointer; }
-  /* Visible focus ring instead of the removed outline (M6/B5). */
-  .card:focus rect { stroke: var(--info); stroke-width: 3.2; }
-  .card:focus .act-bg { stroke: var(--info); }
-  .card.unverified rect { stroke: var(--corrupt); }
-  .card.unverified .status { fill: var(--corrupt); }
-  .card.smoke-failed rect { stroke: var(--down); stroke-width: 2.4; }
-  .card.smoke-failed .status { fill: var(--down); }
-  .card.verified { cursor: default; }
-  .card.verified .act { fill: var(--muted); }
-  .card.verified rect { stroke: var(--intact); }
-  .card.verified .status { fill: var(--intact); }
-  g.card:not(.down):not(.verified):hover rect { stroke-width: 2.4; }
-  .card.blocked rect { stroke: var(--corrupt); stroke-width: 2.4; stroke-dasharray: 6 3; }
-  .graph-msg { min-height: 20px; margin-top: 10px; font-size: 13px; font-weight: 600; }
-  .graph-msg.fail { color: var(--corrupt); }
-  .graph-msg.ok { color: var(--intact); }
-  .pill { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.4px; }
-  .pill.down { background: var(--down-bg); color: var(--down); }
-  .pill.intact { background: var(--intact-bg); color: var(--intact); }
-  .pill.corrupted { background: var(--corrupt-bg); color: var(--corrupt); }
-  .pill.poisoned { background: var(--poison-bg); color: var(--poison); }
-
-  /* snapshots */
-  .snapshot {
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 10px 12px;
-    background: var(--panel-2);
-    display: flex; flex-direction: column; gap: 2px;
-  }
-  .snapshot .field.evidence { margin-top: auto; }
-  .snapshot .snap-btn { margin-top: 8px; align-self: flex-start; }
-  .snapshot .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .snapshot .when { font: 600 14px var(--mono); }
-  .snapshot .field { margin-top: 6px; font-size: 13px; }
-  .snapshot .field span { color: var(--muted); display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; }
-  .snapshot.evidence { color: var(--text); }
-  /* The trade-off number is the largest thing on the card (M5). */
-  .snapshot .field span.loss {
-    color: var(--corrupt); font: 400 12px/1.4 system-ui, sans-serif; text-transform: none; letter-spacing: 0; margin-top: 2px;
-  }
-  /* K2/N11: the hours figure alone carries the 24px weight. */
-  .snapshot .field span.loss .loss-num { font: 700 24px/1.2 var(--mono); }
-  .snapshot.selected { border-color: var(--intact); box-shadow: 0 0 0 1px var(--intact); }
-  .snapshot.unusable { opacity: 0.75; }
-  .pill.unverified { background: rgba(74, 163, 232, 0.14); color: var(--info); }
-  .snap-btn {
-    margin-top: 8px; padding: 5px 12px;
-    border: 1px solid var(--line); border-radius: 6px;
-    background: var(--panel); color: var(--text);
-    font: 600 12px system-ui, sans-serif; cursor: pointer;
-  }
-  .snap-btn:hover:not(:disabled) { border-color: var(--info); }
-  .snapshot.selected .snap-btn { background: var(--intact-bg); color: var(--intact); border-color: var(--intact); cursor: default; }
-  .snap-btn:disabled { color: var(--muted); cursor: default; }
-
-  /* log */
-  .log-entries {
-    font: 12.5px/1.5 var(--mono);
-    max-height: 170px; overflow-y: auto;
-    background: #0d1218;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 6px 0;
-  }
-  /* Type and actor columns take their full width: no more overprinting (M3). */
-  .log-entry { display: grid; grid-template-columns: 64px max-content max-content minmax(0, 1fr); gap: 10px; padding: 3px 12px; }
-  @media (max-width: 760px) {
-    .log-entry { grid-template-columns: 64px max-content minmax(0, 1fr); }
-    .log-entry .detail { grid-column: 1 / -1; }
-  }
-  .log-entry:nth-child(odd) { background: rgba(255,255,255,0.02); }
-  .log-entry .t { color: var(--info); }
-  .log-entry .type { color: var(--muted); }
-  .log-entry .actor { color: var(--corrupt); }
-  .log-entry.system .actor { color: var(--info); }
-  .log-entry .detail { color: var(--text); word-break: break-word; }
-  .log-foot { margin-top: 8px; font-size: 12px; color: var(--muted); }
-.ai-enable{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
-.scenario .ai-enable{margin:8px 0 0}
-.ai-note{font-size:12px;color:var(--muted,#8fa1b8)}
-.ai-box{border:1px solid var(--ok,#3fae6a);border-radius:10px;padding:10px 14px;margin:8px 0 14px}
-.ai-box .ai-head{font-size:12px;font-weight:700;margin-bottom:6px}
+  .debrief .gap-rem { color: #3fd1a1; }
+  .ai-box { border: 1px solid var(--green); border-radius: var(--radius); padding: 10px 12px; margin: 8px 0 12px; background: var(--green-bg); }
+  .ai-box .ai-head { font: 700 12px var(--mono); margin-bottom: 6px; color: #3fd1a1; }
+  .ai-text { white-space: pre-wrap; font-size: 13.5px; line-height: 1.5; }
+  .fnote { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
 </style>
 </head>
-<body>
+<body data-phase="idle">
+<div class="app-shell">
 
-<header>
-  <div>
-    <h1>Out of Order</h1>
-    <p class="subtitle">Restore the server before the clock runs out</p>
-  </div>
-  <div class="clock">
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">OO</div>
     <div>
-      <div class="label">Time remaining</div>
-      <div class="value" id="clock">10:00</div>
+      <h1>Out of Order</h1>
+      <p class="subtitle">
+        <span id="seedTag">Halden Freight · seed: demo</span>
+        <span class="sim-badge">Simulated · Fictional</span>
+      </p>
     </div>
-    <button class="start" id="startBtn">Start drill</button>
-    <button class="start finish" id="finishBtn" disabled title="Enabled once all critical services are verified">Finish drill</button>
   </div>
-  <div class="dir-badge" id="directorBadge"></div>
-  <div class="sim-badge">Simulated scenario — all data is fictional</div>
+
+  <nav class="stepper" id="phaseStepper" aria-label="Drill phases">
+    <span class="step active" data-step="0">1 Hypothesis</span>
+    <span class="step" data-step="1">2 Snapshot</span>
+    <span class="step" data-step="2">3 Restore</span>
+    <span class="step" data-step="3">4 Verify</span>
+    <span class="step" data-step="4">5 Debrief</span>
+  </nav>
+
+  <div class="topbar-right">
+    <div class="kpi-mini">
+      <span class="k">Verified</span>
+      <span class="v" id="verifiedCounter">0<small> / 8</small></span>
+    </div>
+    <div class="kpi-mini">
+      <span class="k" id="scoreNote">Live score</span>
+      <span class="v"><span id="scoreTotal">—</span><small> / 1000</small></span>
+    </div>
+    <div class="clock-box" aria-label="Time remaining">
+      <div class="value" id="clock">10:00</div>
+      <div class="clock-bar"><i id="clockBarFill"></i></div>
+    </div>
+    <button class="btn-lever start" id="startBtn" type="button">Start drill</button>
+    <button class="btn-lever start finish" id="finishBtn" type="button" disabled title="Enabled once all critical services are verified">Finish drill</button>
+  </div>
 </header>
 
-<div class="scorebar">
-  <div class="stotal"><span id="scoreNote">live score, computed from the event log</span><b id="scoreTotal">000</b><span class="max">/ 1000</span></div>
-  <div class="comp" id="comp-timePts"><span>Time to live</span><b class="pts"></b><span class="why"></span></div>
-  <div class="comp" id="comp-dataPts"><span>Backup choice</span><b class="pts"></b><span class="why"></span></div>
-  <div class="comp" id="comp-mistakePts"><span>Restore order</span><b class="pts"></b><span class="why"></span></div>
-  <div class="comp" id="comp-verifyPts"><span>Proven working</span><b class="pts"></b><span class="why"></span></div>
+<!-- Legacy score component targets kept synced for engine compatibility -->
+<div class="sr-score-sync" aria-hidden="true">
+  <div class="comp" id="comp-timePts"><b class="pts"></b><span class="why"></span></div>
+  <div class="comp" id="comp-dataPts"><b class="pts"></b><span class="why"></span></div>
+  <div class="comp" id="comp-mistakePts"><b class="pts"></b><span class="why"></span></div>
+  <div class="comp" id="comp-verifyPts"><b class="pts"></b><span class="why"></span></div>
 </div>
 
-<main>
-  <section class="scenario">
-    <div class="brief">
-      <p class="headline" id="scenarioHead"></p>
-      <p class="lede">Halden Freight runs one online freight store. Its production host is encrypted: every customer-facing service is out of order. The host is isolated and credentials are rotated. Choose a backup, bring the services back in dependency order, and smoke-test each one before you trust it.</p>
-      <div class="ai-enable">
-        <button class="snap-btn export" id="aiEnableBtn" hidden>Enable on-device AI debrief</button>
-        <span class="ai-note" id="aiStatus"></span>
+<!-- NEXT-ACTION IMPERATIVE STRIP -->
+<div class="next-strip">
+  <span class="next-badge" id="nextBadge">NEXT ▸</span>
+  <span class="next-text" id="nextActionText">Set your opening hypothesis (optional) and press Start drill</span>
+  <button class="btn-lever" id="backToResultBtn" type="button" hidden style="min-height:30px;padding:0 12px;font-size:12px;">Back to Result</button>
+  <div class="graph-msg" id="graphMsg" aria-live="polite">Press Start drill, then select a clean backup snapshot to begin restoring.</div>
+</div>
+
+<main class="cockpit">
+  <!-- LEFT COLUMN: 8-SERVICE DEPENDENCY BOARD -->
+  <section class="board-col" id="boardCol" aria-label="Service dependency board">
+    <div class="board-head">
+      <span>Operations Board · Restore Left → Right in Dependency Order</span>
+      <span><b id="downCount">8 of 8 out of order</b> · Test every started service (5s)</span>
+    </div>
+
+    <div class="svc-grid" id="serviceCards" role="group" aria-label="Eight services to restore and verify"></div>
+
+    <div class="dag-strip">
+      <div class="dag-strip-label">
+        Topology Map
+        <b id="dagSummary">A ─▶ B means B needs A</b>
       </div>
-      <details class="more"><summary>Scenario brief &amp; facts</summary>
-        <p id="scenarioSummary"></p>
-        <div class="facts" id="scenario"></div>
-      </details>
-    </div>
-    <div class="hypothesis" id="hypothesisPanel">
-      <div class="hrow">
-        <label>Snapshot you believe is clean<select id="hypSnapshot"></select></label>
-        <label>Data loss you accept<select id="hypCap"></select></label>
+      <div class="graph-wrap">
+        <svg class="graph-svg" id="graphSvg" role="group" aria-label="Service dependency topology map"></svg>
       </div>
-      <div class="hnote">Your opening hypothesis, locked when you press Start. It never changes the score; the debrief compares it with what happened.</div>
     </div>
   </section>
 
-  <section class="results" id="results" hidden>
-    <h2>Drill result</h2>
-    <div class="fhead"><div><div class="flabel">Final score</div><div class="ftotal" id="finalTotal"></div></div>
-      <div class="fstats" id="finalStats"></div></div>
-    <div class="fnext"><div><div class="flabel">Costliest decision</div><div class="fcost" id="finalCost"></div></div>
-      <button class="snap-btn export" id="exportBtn">Download gap checklist (.md)</button></div>
-    <div id="finalBreakdown"></div>
-    <h3>Verdict per service <span class="legend-inline">VERIFIED smoke test passed · DEGRADED non-critical and down, untested or broken when the drill ended · FAILED critical service down, untested or broken-failed at the end</span></h3>
-    <table class="verdicts"><tbody id="verdictBody"></tbody></table>
-    <div class="debrief-head"><h3>Debrief <span class="dsrc" id="debriefSource">Debrief: template from event log</span></h3></div>
-    <div class="ai-enable">
-      <span class="ai-note" id="aiStatusResult"></span>
-      <button class="snap-btn" id="aiSkipBtn" hidden>Skip, keep the template</button>
+  <!-- RIGHT COLUMN: RESERVED DECISION & INJECT RAIL (374px) -->
+  <aside class="rail-col" aria-label="Decision, snapshot, and inject rail">
+    <div class="rail-panel" id="railPanel">
+      <div class="rail-tabs" role="tablist" aria-label="Operations rail views">
+        <button class="rail-tab" id="tabBtn-brief" role="tab" aria-selected="true" data-tab="brief" type="button">Brief</button>
+        <button class="rail-tab" id="tabBtn-snapshots" role="tab" aria-selected="false" data-tab="snapshots" type="button">Backups <span class="badge-ct" id="snapBadge">4</span></button>
+        <button class="rail-tab" id="tabBtn-injects" role="tab" aria-selected="false" data-tab="injects" type="button">Injects <span class="badge-ct" id="injectBadge">0</span></button>
+        <button class="rail-tab" id="tabBtn-log" role="tab" aria-selected="false" data-tab="log" type="button">Log <span class="badge-ct" id="logBadge">0</span></button>
+      </div>
+
+      <div class="rail-body">
+        <!-- PRIORITY LOCKOUT-TAGOUT TAKEOVER SLOT (visible whenever an inject awaits Pay/Defer) -->
+        <div id="injectTakeover" hidden aria-live="assertive"></div>
+
+        <!-- TAB 1: BRIEF & OPENING HYPOTHESIS -->
+        <div id="railTab-brief" class="rail-pane">
+          <div class="brief-kicker">Step 1 · Opening Hypothesis</div>
+          <h2 class="brief-head" id="scenarioHead"></h2>
+          <p class="brief-lede">Halden Freight's production server is encrypted. Host is isolated and credentials rotated. Bring 8 services back in dependency order — and prove each one works.</p>
+          <ol class="beats">
+            <li><b>01</b><span>Pick a clean off-site backup snapshot (newest isn't always clean).</span></li>
+            <li><b>02</b><span>Restore in dependency order — blocked attempts waste 30s.</span></li>
+            <li><b>03</b><span>Smoke-test every started service (5s) to catch false greens.</span></li>
+          </ol>
+
+          <div class="hypothesis" id="hypothesisPanel">
+            <div class="hrow">
+              <label>Snapshot you believe is clean<select id="hypSnapshot"></select></label>
+              <label>Data loss you accept<select id="hypCap"></select></label>
+            </div>
+            <div class="hnote">Locked on Start. Never changes score — debrief compares it with what happened.</div>
+          </div>
+
+          <div class="ai-enable">
+            <button class="snap-btn export" id="aiEnableBtn" type="button" hidden>Enable on-device AI debrief</button>
+            <span class="ai-note" id="aiStatus"></span>
+          </div>
+
+          <details class="more">
+            <summary>Scenario facts &amp; scoring rules</summary>
+            <p id="scenarioSummary"></p>
+            <div class="facts" id="scenario"></div>
+            <div class="dir-badge" id="directorBadge"></div>
+          </details>
+        </div>
+
+        <!-- TAB 2: BACKUP SNAPSHOTS -->
+        <div id="railTab-snapshots" class="rail-pane" hidden>
+          <div class="brief-kicker">Step 2 · Backup Source</div>
+          <p class="snap-intro" id="snapHint">The backup agent was compromised during part of the four nights. Read raw evidence before trusting a date; failed verification costs 20s.</p>
+          <div class="graph-msg" id="snapMsg" aria-live="polite" style="text-align:left;margin:0 0 8px;max-width:none;">Switching is only possible before the first service is restored.</div>
+          <div id="snapshotList"></div>
+        </div>
+
+        <!-- TAB 3: INJECTS HISTORY -->
+        <div id="railTab-injects" class="rail-pane injects" hidden>
+          <div class="brief-kicker">Adversary Injects</div>
+          <div id="injectPanel">
+            <div class="row" id="injectStrip"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: FULL APPEND-ONLY EVENT LOG -->
+        <div id="railTab-log" class="rail-pane" hidden>
+          <div class="brief-kicker">Append-Only Event Log</div>
+          <div class="log-entries" id="logEntries"></div>
+        </div>
+      </div>
     </div>
-    <div class="ai-box" id="aiDebriefBox" hidden></div>
-    <div id="debriefBody"></div>
-    <div class="replay-row"><button class="snap-btn export" id="replayBtn2">Play again (starts a clean drill)</button></div>
-    <p class="fnote">This is a simulated exercise, not a measure of real backup readiness. The score is calculated by the game engine from this drill's event log.</p>
-  </section>
 
-  <section class="graph">
-    <h2>Service dependency graph</h2>
-    <div class="graph-wrap">
-      <svg class="graph-svg" id="graphSvg" role="group" aria-label="Service dependency graph. Each card is a button."></svg>
+    <!-- COMPACT LIVE TICKER (always visible at bottom of right rail) -->
+    <div class="ticker-box" aria-label="Latest events">
+      <div class="ticker-head">
+        <span>Live Event Ticker</span>
+        <span id="tickerCount">0 events</span>
+      </div>
+      <div class="ticker-list" id="logTicker"></div>
     </div>
-    <div class="legend">
-      <span class="arrow">A ─▶ B means B depends on A</span>
-      <span class="pill down">OUT OF ORDER</span>
-      <span class="pill crit">CRITICAL</span>
-      <span class="pill unverified">STARTED · NOT TESTED</span>
-      <span class="pill intact">BACK IN SERVICE</span>
-      <span id="downCount"></span>
-      <span class="arrow">Click a card to Restore, then Test (5s) · a restore blocked by a missing dependency wastes 30s</span>
+  </aside>
+
+  <!-- RESULT DEBRIEF (First-viewport story when drill ends) -->
+  <section class="results" id="results" hidden aria-label="Drill result and debrief">
+    <div class="res-grid">
+      <!-- Left: Verdict & Score Card -->
+      <div class="res-card res-score-card">
+        <div>
+          <div class="flabel">Final Score · Computed From Event Log</div>
+          <div class="ftotal" id="finalTotal">0 / 1000</div>
+          <div class="verdict-stamp" id="verdictStamp" style="margin-top:8px;">DRILL COMPLETE</div>
+        </div>
+        <div>
+          <div class="flabel">Costliest Decision</div>
+          <div class="fcost" id="finalCost"></div>
+        </div>
+        <div class="fstats" id="finalStats"></div>
+        <div class="res-actions">
+          <button class="btn-lever" id="exportBtn" type="button">Download gap checklist (.md)</button>
+          <button class="btn-lever ghost" id="replayBtn2" type="button">Play again (new random seed)</button>
+          <button class="btn-lever ghost" id="peekBoardBtn" type="button">Inspect final board</button>
+        </div>
+        <p class="fnote">Simulated exercise for security education — not proof of real backup readiness.</p>
+      </div>
+
+      <!-- Right: Decomposed Score Bars, Service Verdicts & Debrief -->
+      <div class="res-card">
+        <div class="flabel" style="margin-bottom:8px;">Score Decomposition With Run Evidence</div>
+        <div class="decomp-grid" id="finalBreakdown"></div>
+
+        <h3>Verdict per service <span class="legend-inline">VERIFIED passed smoke test · DEGRADED non-critical unfinished · FAILED critical unfinished</span></h3>
+        <table class="verdicts"><tbody id="verdictBody"></tbody></table>
+
+        <div class="debrief-head">
+          <h3>After-Action Debrief <span class="dsrc" id="debriefSource">Debrief: template from event log</span></h3>
+        </div>
+        <div class="ai-enable" style="flex-direction:row;align-items:center;flex-wrap:wrap;">
+          <span class="ai-note" id="aiStatusResult"></span>
+          <button class="snap-btn" id="aiSkipBtn" type="button" hidden>Skip, keep template</button>
+        </div>
+        <div class="ai-box" id="aiDebriefBox" hidden></div>
+        <div class="debrief" id="debriefBody"></div>
+      </div>
     </div>
-    <div class="graph-msg" id="graphMsg" aria-live="polite">Press Start drill, then click a service card to restore it. Restore order matters. A started service is not trusted until you test it.</div>
-  </section>
-
-  <section class="snapshots">
-    <h2>Backup snapshots · pick one as the restore source</h2>
-    <div class="graph-msg" id="snapHint">The backup agent was compromised during part of the four nights: a snapshot from that window carries an encoder, whichever date it has. Verify before you trust a date.</div>
-    <div id="snapshotList"></div>
-    <div class="graph-msg" id="snapMsg" aria-live="polite">Verification of a snapshot that fails its checksum costs 20s. Switching is only possible before the first service is restored.</div>
-  </section>
-
-  <section class="log">
-    <h2>Event log · append-only</h2>
-    <div class="log-entries" id="logEntries"></div>
-    <div class="log-foot">Each line is a permanent event (sim time, type, actor, detail). Scoring and the debrief are built from this log.</div>
-  </section>
-
-  <section class="injects" id="injectPanel" hidden>
-    <h2>Injects · each one traces to a player decision or a planted gap</h2>
-    <div class="row" id="injectStrip"></div>
   </section>
 </main>
+</div>
 
 <script>
 "use strict";
@@ -801,8 +1674,99 @@ function renderClock() {
   const el = document.getElementById("clock");
   const r = ENGINE.remaining;
   el.textContent = fmt(r);
-  el.classList.toggle("warn", r <= 120 && r > 60);
+  el.classList.toggle("warn", r <= 180 && r > 60);
   el.classList.toggle("crit", r <= 60);
+  const bar = document.getElementById("clockBarFill");
+  if (bar && bar.style) {
+    bar.style.width = Math.max(0, Math.min(100, (r / DRILL_DURATION_SECONDS) * 100)).toFixed(1) + "%";
+  }
+  if (bar && bar.classList) {
+    bar.classList.toggle("warn", r <= 180 && r > 60);
+    bar.classList.toggle("crit", r <= 60);
+  }
+}
+
+/* Rail tab state & Proposal 1 cockpit chrome (phase stepper + next-action strip) */
+let activeRailTab = "brief";
+const prevCardStatus = {};
+
+function setRailTab(name) {
+  activeRailTab = name;
+  const visualTab = ENGINE.pendingChoice ? "injects" : name;
+  ["brief", "snapshots", "injects", "log"].forEach(t => {
+    const pane = document.getElementById("railTab-" + t);
+    const btn = document.getElementById("tabBtn-" + t);
+    const show = t === name && !ENGINE.pendingChoice;
+    if (pane) pane.hidden = !show;
+    if (btn) btn.setAttribute("aria-selected", t === visualTab ? "true" : "false");
+  });
+}
+
+function currentStepIndex() {
+  if (ENGINE.phase === "ended") return 4;
+  if (ENGINE.phase === "idle") return 0;
+  if (!ENGINE.chosenSnapshotId) return 1;
+  const anyRestored = SERVICES.some(s => ENGINE.serviceStatus[s.id] !== "down");
+  const allRestored = SERVICES.every(s => ENGINE.serviceStatus[s.id] !== "down");
+  if (!anyRestored) return 2;
+  if (allRestored) return 3;
+  return 2;
+}
+
+function computeNextAction() {
+  if (ENGINE.phase === "ended") {
+    return { alert: false, text: "Drill finished — review decomposed score, debrief, and download gap checklist" };
+  }
+  if (ENGINE.phase === "idle") {
+    return { alert: false, text: "Set your opening hypothesis (optional) and press Start drill" };
+  }
+  if (ENGINE.pendingChoice) {
+    const inj = injectById(ENGINE.pendingChoice.injectId);
+    const fe = inj.effect;
+    return { alert: true, text: "INJECT ACTIVE: " + inj.name + " — Pay +" + fe.extraSeconds + "s now or Defer +" + (fe.extraSeconds + DEFER_FEE_SECONDS) + "s in the right rail" };
+  }
+  if (!ENGINE.chosenSnapshotId) {
+    return { alert: false, text: "Inspect backup evidence in the right rail and select a clean snapshot" };
+  }
+  const failed = SERVICES.find(s => ENGINE.serviceStatus[s.id] === "smoke-failed");
+  if (failed) {
+    return { alert: true, text: "Repair " + failed.name + " (" + SMOKE_REPAIR_SECONDS + "s) — failed smoke test, then re-test" };
+  }
+  const untested = SERVICES.find(s => ENGINE.serviceStatus[s.id] === "unverified" && !brokenDeps(s.id).length);
+  if (untested) {
+    return { alert: false, text: "Smoke-test " + untested.name + " (" + SMOKE_TEST_SECONDS + "s) — started, not verified yet" };
+  }
+  const ready = SERVICES.find(s => ENGINE.serviceStatus[s.id] === "down" && !brokenDeps(s.id).length);
+  if (ready) {
+    return { alert: false, text: "Restore " + ready.name + " (" + RESTORE_SECONDS[ready.id] + "s) — dependencies ready" };
+  }
+  if (ENGINE.criticalVerifiedLogged) {
+    return { alert: false, text: "All critical services verified — press Finish drill or verify remaining services" };
+  }
+  return { alert: false, text: "Continue restoring and smoke-testing services in dependency order" };
+}
+
+function renderCockpitChrome() {
+  const stepIdx = currentStepIndex();
+  const stepper = document.getElementById("phaseStepper");
+  if (stepper && stepper.querySelectorAll) {
+    stepper.querySelectorAll(".step").forEach((el, i) => {
+      el.classList.toggle("active", i === stepIdx);
+      el.classList.toggle("done", i < stepIdx);
+    });
+  }
+  const verifiedCount = SERVICES.filter(s => ENGINE.serviceStatus[s.id] === "verified").length;
+  const vc = document.getElementById("verifiedCounter");
+  if (vc) vc.innerHTML = verifiedCount + "<small> / " + SERVICES.length + "</small>";
+
+  const na = computeNextAction();
+  const nt = document.getElementById("nextActionText");
+  const nb = document.getElementById("nextBadge");
+  if (nt) nt.textContent = na.text;
+  if (nb) {
+    nb.textContent = na.alert ? "ALERT ⚠" : "NEXT ▸";
+    nb.classList.toggle("alert", !!na.alert);
+  }
 }
 
 function startDrill() {
@@ -816,6 +1780,10 @@ function startDrill() {
   logEvent("DRILL_STARTED", "player", "Drill started. Budget 10:00.");
   prefetchNextInject();
   timerHandle = setInterval(tick, 200);
+  setRailTab("snapshots");
+  setGraphMsg("Drill started — inspect backup evidence and select a clean snapshot.", "ok");
+  renderGraph();
+  renderCockpitChrome();
 }
 
 /* remaining = budget − wall-clock time since Start − simulated time spent. */
@@ -1099,7 +2067,7 @@ function restoreService(serviceId) {
       const fired = injectById(ENGINE.pendingChoice.injectId), fe = fired.effect;
       setGraphMsg(svc.name + " STARTED · NOT TESTED (restored, −" + base + "s" + (extra ? " −" + extra + "s (" + list(paid) + ")" : "") + "). " +
         "Inject: " + fired.name + " — pay " + fe.extraSeconds + "s now or defer (+" + (fe.extraSeconds + DEFER_FEE_SECONDS) +
-        "s on a later restore). Choose Pay / Defer in the panel below this graph.", "fail");
+        "s on a later restore). Choose Pay / Defer in the right rail.", "fail");
     }
   }
   updateClock();
@@ -1165,9 +2133,12 @@ function selectSnapshot(snapshotId) {
       "Snapshot " + snap.takenAt + " verified intact and committed as restore source. Restoring from it would lose ~" +
       snap.dataLossHours + "h of orders; no rollback yet.", null, { snapshotId, dataLossHours: snap.dataLossHours });
     setSnapMsg("Snapshot " + snap.takenAt + " verified intact. Restoring from it would lose ~" + snap.dataLossHours + "h of orders (no rollback yet).", "ok");
+    setGraphMsg("Snapshot " + snap.takenAt + " chosen (~" + snap.dataLossHours + "h if restored). Restore Edge Network first.", "ok");
   }
   updateClock();
   renderSnapshots();
+  renderGraph();
+  renderCockpitChrome();
 }
 
 function snapshotById(id) {
@@ -1469,8 +2440,55 @@ function renderDirectorBadge() {
    chose it (AI director or scripted adversary) and why, and the H8 choice. */
 function renderInjectStrip() {
   const host = document.getElementById("injectStrip");
-  document.getElementById("injectPanel").hidden = !ENGINE.firedInjects.length; // B3/H1: no empty panel, no board jump
+  document.getElementById("injectPanel").hidden = false;
   host.replaceChildren();
+
+  const badge = document.getElementById("injectBadge");
+  if (badge) {
+    badge.textContent = String(ENGINE.firedInjects.length);
+    badge.classList.toggle("hot", !!ENGINE.pendingChoice);
+  }
+
+  // Lockout-Tagout Rail Takeover whenever an inject awaits Pay / Defer
+  const takeover = document.getElementById("injectTakeover");
+  const railPanel = document.getElementById("railPanel");
+  const boardCol = document.getElementById("boardCol");
+  if (ENGINE.pendingChoice) {
+    const inj = injectById(ENGINE.pendingChoice.injectId);
+    const e = ENGINE.log.filter(x => x.type === "INJECT_FIRED" && x.injectId === inj.id).pop();
+    const fe = inj.effect;
+    if (takeover) {
+      takeover.hidden = false;
+      takeover.innerHTML =
+        '<div class="loto-tag">' +
+          '<div class="loto-band"><span class="loto-hole" aria-hidden="true"></span><span>⚠ INJECT — DECIDE NOW</span></div>' +
+          '<div class="loto-body">' +
+            '<h3 class="loto-title">' + esc(inj.name) + '</h3>' +
+            '<p class="loto-text">' + esc(inj.text) + '</p>' +
+            '<div class="loto-meta">Why now: ' + esc(e ? e.triggerReason : "") + '</div>' +
+            '<div class="loto-gap">Planted gap: ' + esc(gapById(inj.gapId).title) + '</div>' +
+            '<div class="loto-actions">' +
+              '<button type="button" class="loto-btn pay" data-choice="pay">Pay now<small>+' + fe.extraSeconds + 's immediately</small></button>' +
+              '<button type="button" class="loto-btn defer" data-choice="defer">Defer<small>+' + (fe.extraSeconds + DEFER_FEE_SECONDS) + 's on next restore</small></button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+    }
+    if (railPanel) railPanel.classList.add("takeover-active");
+    if (boardCol) boardCol.classList.add("board-dim");
+    setRailTab(activeRailTab);
+    if (takeover && takeover.querySelector) {
+      const firstBtn = takeover.querySelector("[data-choice]");
+      if (firstBtn && firstBtn.focus) firstBtn.focus({ preventScroll: true });
+    }
+  } else {
+    if (takeover) { takeover.hidden = true; takeover.innerHTML = ""; }
+    if (railPanel) railPanel.classList.remove("takeover-active");
+    if (boardCol) boardCol.classList.remove("board-dim");
+    setRailTab(activeRailTab);
+  }
+  renderCockpitChrome();
+
   if (!ENGINE.firedInjects.length) {
     const empty = document.createElement("div");
     empty.className = "inject empty";
@@ -1483,24 +2501,19 @@ function renderInjectStrip() {
     const e = ENGINE.log.filter(x => x.type === "INJECT_FIRED" && x.injectId === id).pop();
     const choice = ENGINE.log.filter(x => x.type === "INJECT_CHOICE" && x.injectId === id).pop();
     const pending = ENGINE.pendingChoice && ENGINE.pendingChoice.injectId === id;
-    // K3/N2: the pending Pay/Defer buttons sit right under the inject title
-    // (before its text), so they stay inside a 1280x720 viewport; the
-    // description, why and gap follow below them in the same card.
     const choiceHtml = inj.effect.type === "snapshotPoisonReveal" || !pending ? "" :
       '<div class="choice"><button class="snap-btn" data-choice="pay">Pay +' + inj.effect.extraSeconds + "s now</button>" +
-      '<button class="snap-btn" data-choice="defer">Defer: +' + (inj.effect.extraSeconds + DEFER_FEE_SECONDS) + "s on a later restore</button>" +
-      "<span>(deferring costs nothing if no restore follows)</span></div>";
+      '<button class="snap-btn" data-choice="defer">Defer: +' + (inj.effect.extraSeconds + DEFER_FEE_SECONDS) + "s on a later restore</button></div>";
     const card = document.createElement("div");
     card.className = "inject";
     card.innerHTML = '<div class="inject-top"><span class="tag">INJECT</span><b>' + esc(inj.name) + "</b>" +
-      '<span class="src">' + (e.chosenBy === "ai" ? "chosen by AI director" : "scripted adversary") + "</span></div>" +
+      '<span class="src">' + (e.chosenBy === "ai" ? "AI director" : "scripted") + "</span></div>" +
       choiceHtml +
       "<div>" + esc(inj.text) + "</div>" +
       '<div class="why">Why now: ' + esc(e.triggerReason) + "</div>" +
-      '<div class="why">' + (e.chosenBy === "ai" ? "AI director's reason: " + esc(e.aiReason) : "Chosen by the scripted adversary (first eligible inject in library order).") + "</div>" +
       '<div class="gap">Planted gap: ' + esc(gapById(inj.gapId).title) + "</div>" +
       (inj.effect.type === "snapshotPoisonReveal" ? "" :
-        pending ? "" : '<div class="why">Your choice: ' + (choice ? esc(choice.detail.slice(inj.name.length + 2)) : "not recorded") + "</div>");
+        pending ? "" : '<div class="why">Choice: ' + (choice ? esc(choice.detail.slice(inj.name.length + 2)) : "not recorded") + "</div>");
     host.appendChild(card);
   });
 }
@@ -1668,6 +2681,7 @@ function criticalServices() {
 function setGraphMsg(text, kind) {
   const el = document.getElementById("graphMsg");
   el.textContent = text;
+  el.setAttribute("title", text);
   el.className = "graph-msg " + kind;
 }
 
@@ -1683,79 +2697,129 @@ function renderDownCount() {
   if (fact) fact.textContent = downSummary();
 }
 
-/* Status words on the cards. Colour only ever marks the state. */
-const CARD_LABEL = { down: "● OUT OF ORDER", unverified: "● NOT TESTED", "smoke-failed": "● SMOKE FAILED", verified: "● BACK IN SERVICE" };
+/* Status words on the cards. Multi-channel: glyph + word + pattern + color. */
+const CARD_LABEL = { down: "● OUT OF ORDER", unverified: "▲? UP — UNTESTED", "smoke-failed": "✕ FAILED TEST", verified: "✓ VERIFIED" };
+const STAGE_ORDER = ["network", "auth", "cdn", "database", "cache", "app", "queue", "web"];
+const STAGE_NUM = { network: "01", auth: "02", cdn: "02", database: "03", cache: "03", app: "04", queue: "05", web: "06" };
 
 /* The next click and what it costs, written on the card (H4). */
 function cardAction(svc, status) {
   if (status === "down") return "Restore " + RESTORE_SECONDS[svc.id] + "s";
-  if (status === "unverified") return "Test " + SMOKE_TEST_SECONDS + "s";
+  if (status === "unverified") return "Smoke-test " + SMOKE_TEST_SECONDS + "s";
   if (status === "smoke-failed") return "Repair " + SMOKE_REPAIR_SECONDS + "s";
-  return "Test passed";
+  return "Verified ✓";
 }
 
 function renderGraph() {
-  const svg = document.getElementById("graphSvg");
-  // W keeps the six columns inside a 1280px page at scale >= 1 (18px/14px text stays 18px/14px).
-  const W = 180, H = 106, GX = 28, GY = 20, PAD = 8;
-  // B5/M6: keyboard focus returns to the same card after the graph is rebuilt.
   const hadFocus = document.activeElement && document.activeElement.getAttribute
     ? document.activeElement.getAttribute("data-svc") : null;
+
+  /* 1. Render 8 Fixed-Anatomy Split-Flap Service Cards in dependency order */
+  const cardsHost = document.getElementById("serviceCards");
+  if (cardsHost) {
+    cardsHost.replaceChildren();
+    STAGE_ORDER.forEach(id => {
+      const s = SERVICES.find(x => x.id === id);
+      const status = ENGINE.serviceStatus[id];
+      const missing = brokenDeps(id);
+      const isBlocked = status === "down" && missing.length > 0;
+      const chipKind = status === "verified" ? "verified"
+        : status === "smoke-failed" ? "failed"
+        : status === "unverified" ? "untested"
+        : isBlocked ? "blocked" : "ready";
+      const chipText = status === "verified" ? "✓ VERIFIED"
+        : status === "smoke-failed" ? "✕ FAILED TEST"
+        : status === "unverified" ? "▲? UP — UNTESTED"
+        : isBlocked ? "✕ BLOCKED" : "▶ DOWN — READY";
+      const changed = prevCardStatus[id] !== undefined && prevCardStatus[id] !== chipKind;
+      prevCardStatus[id] = chipKind;
+
+      const actKind = status === "verified" ? "done"
+        : status === "smoke-failed" ? "danger"
+        : (status === "unverified" || (status === "down" && !isBlocked)) ? "primary" : "";
+      const actText = isBlocked ? "Needs " + missing.map(nameOf).join(", ") : cardAction(s, status);
+
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "svc-card" +
+        (status === "verified" ? " is-verified" : "") +
+        (status === "smoke-failed" ? " is-failed" : "") +
+        (chipKind === "ready" ? " is-ready" : "") +
+        (ENGINE.blockedDeps.includes(id) ? " is-blocked-highlight" : "");
+      card.setAttribute("data-svc", id);
+      card.setAttribute("aria-label", s.name + (s.critical ? ", critical," : "") + ": " + chipText + ". Action: " + actText);
+
+      const depsHtml = s.deps.length
+        ? s.deps.map(d => {
+            const ok = ENGINE.serviceStatus[d] === "unverified" || ENGINE.serviceStatus[d] === "verified";
+            return '<span class="dep-pill ' + (ok ? "met" : "unmet") + '">' + esc(nameOf(d)) + (ok ? " ✓" : " ✕") + "</span>";
+          }).join("")
+        : '<span class="dep-pill met">No deps</span>';
+
+      card.innerHTML =
+        '<div class="svc-top"><span class="svc-stage">STAGE ' + STAGE_NUM[id] + '</span>' +
+          (s.critical ? '<span class="crit-tag">CRITICAL</span>' : "") + "</div>" +
+        '<div class="svc-name">' + esc(s.name) + "</div>" +
+        '<span class="flap-chip ' + chipKind + (changed ? " flip" : "") + '">' + esc(chipText) + "</span>" +
+        (status === "smoke-failed" ? '<span class="fg-stamp">Looked green — wasn’t</span>' : "") +
+        '<div class="svc-needs">' + depsHtml + "</div>" +
+        '<div class="svc-act ' + actKind + '">' + esc(actText) + "</div>";
+
+      card.addEventListener("click", () => clickService(id));
+      cardsHost.appendChild(card);
+    });
+  }
+
+  /* 2. Render Compact 6-Stage SVG Topology Mini-Map */
+  const svg = document.getElementById("graphSvg");
+  const W = 94, H = 22, GX = 24, GY = 6, PAD = 4;
   const pos = id => {
     const [c, r] = SERVICE_LAYOUT[id];
     return { x: PAD + c * (W + GX), y: PAD + r * (H + GY), w: W, h: H };
   };
   const cols = Math.max(...Object.values(SERVICE_LAYOUT).map(p => p[0])) + 1;
   const rows = Math.max(...Object.values(SERVICE_LAYOUT).map(p => p[1])) + 1;
-  // PAD on every side, the bottom included: the last row's border is not clipped (A6-5).
   svg.setAttribute("viewBox", "0 0 " + (PAD * 2 + cols * W + (cols - 1) * GX) + " " + (PAD * 2 + rows * H + (rows - 1) * GY));
   svg.replaceChildren();
 
   const defs = el("defs");
   const marker = el("marker", { id: "arrow", viewBox: "0 0 10 10", refX: "9", refY: "5",
-    markerWidth: "8", markerHeight: "8", orient: "auto-start-reverse" });
+    markerWidth: "6", markerHeight: "6", orient: "auto-start-reverse" });
   marker.appendChild(el("path", { d: "M0,0 L10,5 L0,10 z", fill: "#8fa1b8" }));
   defs.appendChild(marker);
   svg.appendChild(defs);
 
-  // Edges: gently curved line from the source's right edge to the target's left edge.
   SERVICES.forEach(target => {
     target.deps.forEach((depId, i) => {
       const a = pos(depId), b = pos(target.id);
-      const x1 = a.x + a.w, y1 = a.y + a.h / 2 + spread(i, target.deps.length);
-      const x2 = b.x, y2 = b.y + b.h / 2 + spread(i, target.deps.length);
-      const bend = Math.max(14, (x2 - x1) * 0.5);
+      const x1 = a.x + a.w, y1 = a.y + a.h / 2 + spread(i, target.deps.length) * 0.25;
+      const x2 = b.x, y2 = b.y + b.h / 2 + spread(i, target.deps.length) * 0.25;
+      const midX = (x1 + x2) / 2;
+      const depOk = ENGINE.serviceStatus[depId] === "verified";
+      const depFail = ENGINE.serviceStatus[depId] === "smoke-failed";
       svg.appendChild(el("path", {
-        class: "edge", "marker-end": "url(#arrow)",
-        d: "M" + x1 + "," + y1 + " C" + (x1 + bend) + "," + y1 + " " + (x2 - bend) + "," + y2 + " " + x2 + "," + y2
+        class: "edge" + (depOk ? " active" : depFail ? " blocked-edge" : ""),
+        "marker-end": "url(#arrow)",
+        d: "M" + x1 + "," + y1 + " L" + midX + "," + y1 + " L" + midX + "," + y2 + " L" + x2 + "," + y2
       }));
     });
   });
 
-  // Cards are drawn after edges so lines start/end at the card borders.
   SERVICES.forEach(s => {
     const p = pos(s.id);
     const status = ENGINE.serviceStatus[s.id];
-    const classes = ["card", status];
-    if (ENGINE.blockedDeps.includes(s.id)) classes.push("blocked");
-    const label = CARD_LABEL[status];
-    const action = cardAction(s, status);
-    const g = el("g", { class: classes.join(" "), role: "button", tabindex: "0", "data-svc": s.id,
-      "aria-label": s.name + (s.critical ? ", critical," : "") + ": " + label.slice(2) + ". Next click: " + action });
+    const g = el("g", { class: "mnode " + status, role: "button", tabindex: "-1", "data-map-svc": s.id });
     g.appendChild(el("rect", { x: p.x, y: p.y, width: p.w, height: p.h }));
-    g.appendChild(el("text", { x: p.x + 10, y: p.y + 25, class: "name" }, s.name));
-    g.appendChild(el("text", { x: p.x + 10, y: p.y + 48, class: "status" }, label));
-    // Action and CRITICAL each have their own row: SMOKE FAILED can never run into CRITICAL (B7/H4).
-    g.appendChild(el("rect", { x: p.x + 10, y: p.y + 58, width: 118, height: 24, rx: 6, class: "act-bg" }));
-    g.appendChild(el("text", { x: p.x + 16, y: p.y + 75, class: "act" }, action));
+    const shortName = s.name.replace(" Service", "").replace(" / Static", "").replace(" / KV", "").replace(" Frontend", "").replace(" Server", "");
+    g.appendChild(el("text", { x: p.x + 6, y: p.y + 15 }, shortName));
     g.addEventListener("click", () => clickService(s.id));
-    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); clickService(s.id); } });
-    if (s.critical) g.appendChild(el("text", { x: p.x + 10, y: p.y + 98, class: "crit" }, "CRITICAL"));
     svg.appendChild(g);
   });
-  if (hadFocus) {
-    const again = svg.querySelector('[data-svc="' + hadFocus + '"]');
-    if (again) again.focus({ preventScroll: true });
+
+  renderCockpitChrome();
+  if (hadFocus && cardsHost && cardsHost.querySelector) {
+    const again = cardsHost.querySelector('[data-svc="' + hadFocus + '"]');
+    if (again && again.focus) again.focus({ preventScroll: true });
   }
 }
 
@@ -1806,6 +2870,21 @@ function renderLog() {
     host.appendChild(row);
   });
   host.scrollTop = host.scrollHeight;
+
+  const badge = document.getElementById("logBadge");
+  if (badge) badge.textContent = String(ENGINE.log.length);
+  const tc = document.getElementById("tickerCount");
+  if (tc) tc.textContent = ENGINE.log.length + " events";
+  const ticker = document.getElementById("logTicker");
+  if (ticker) {
+    ticker.replaceChildren();
+    ENGINE.log.slice(-5).reverse().forEach(e => {
+      const r = document.createElement("div");
+      r.className = "ticker-row";
+      r.innerHTML = '<span class="t">T+' + esc(fmt(e.simTime)) + '</span><span class="d">' + esc(e.detail) + "</span>";
+      ticker.appendChild(r);
+    });
+  }
 }
 
 /* ==========================================================================
@@ -1889,7 +2968,7 @@ function renderScore() {
   // B4: before Start there is no score to show, so the bar shows a dash.
   document.getElementById("scoreTotal").textContent = ENGINE.phase === "idle" ? "—" : String(s.total);
   document.getElementById("scoreNote").textContent = ENGINE.phase === "ended"
-    ? "final score, computed from the event log" : "live score, computed from the event log";
+    ? "Final score" : "Live score";
   COMPONENTS.forEach(c => {
     const cell = document.getElementById("comp-" + c.key);
     cell.querySelector(".pts").textContent = s[c.key] + " / " + c.max;
@@ -1927,27 +3006,54 @@ function costliestDecision() {
 function renderFinal(score) {
   const panel = document.getElementById("results");
   panel.hidden = false;
+  document.body.classList.remove("peek-board");
   const v = score.inputs;
   const ev = scoreEvidence();
-  document.getElementById("finalTotal").textContent = score.total + " / 1000";
+  const totalEl = document.getElementById("finalTotal");
+  const reduceMotion = typeof window !== "undefined" && typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduceMotion && typeof requestAnimationFrame === "function" && score.total > 0) {
+    const t0 = performance.now(), dur = 750;
+    const step = now => {
+      const p = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      totalEl.textContent = Math.round(score.total * eased) + " / 1000";
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  } else {
+    totalEl.textContent = score.total + " / 1000";
+  }
+
+  const stamp = document.getElementById("verdictStamp");
+  if (stamp) {
+    stamp.textContent = !v.criticalVerified ? "CRITICAL SERVICES DOWN"
+      : v.verifiedIds.length === SERVICES.length ? "STORE FULLY VERIFIED"
+      : "STORE LIVE · PARTIAL VERIFICATION";
+  }
+
   document.getElementById("finalCost").textContent = costliestDecision().text;
-  document.getElementById("finalBreakdown").innerHTML = COMPONENTS.map(c =>
-    '<div class="frow"><div><b>' + c.label + '</b><span class="fwhy">' + esc(c.formula()) + '</span></div>' +
-    '<div class="fmid">' + esc(ev[c.key]) + "</div><b>" + score[c.key] + " / " + c.max + "</b></div>").join("") +
-    '<div class="frow sum"><div><b>Total</b><span class="fwhy">Sum of the four components</span></div><div class="fmid"></div><b>' + score.total + " / 1000</b></div>";
+  document.getElementById("finalBreakdown").innerHTML = COMPONENTS.map(c => {
+    const pct = Math.round((score[c.key] / c.max) * 100);
+    return '<div class="decomp-card">' +
+      '<div class="decomp-head"><b>' + esc(c.label) + '</b><span class="pts">' + score[c.key] + " / " + c.max + "</span></div>" +
+      '<div class="decomp-bar"><i style="width:' + pct + '%;background:' + (pct >= 80 ? "var(--green)" : pct >= 45 ? "var(--amber)" : "var(--verm)") + '"></i></div>' +
+      '<div class="decomp-ev">' + esc(ev[c.key]) + "</div>" +
+      '<div class="decomp-f">' + esc(c.formula()) + "</div></div>";
+  }).join("");
   document.getElementById("finalStats").innerHTML =
-    "<div><span>Time to critical services verified</span><b>" + (v.criticalVerified ? fmt(v.tCritical) : v.criticalEverAt ? "not at the end (was " + fmt(v.criticalEverAt) + ", then invalidated)" : "never reached") + "</b></div>" +
-    "<div><span>Hours lost (least possible " + v.best + "h)</span><b>" + (v.restored ? "~" + v.hours + "h of orders" : snapshotCommitted() ? "none yet (source chosen; restoring would lose ~" + v.hours + "h)" : "no snapshot committed") + "</b></div>" +
-    "<div><span>Services restored</span><b>" + v.restored + " of " + SERVICES.length + "</b></div>" +
+    "<div><span>Time to critical verified</span><b>" + (v.criticalVerified ? fmt(v.tCritical) : v.criticalEverAt ? "invalidated (was " + fmt(v.criticalEverAt) + ")" : "never reached") + "</b></div>" +
+    "<div><span>Hours lost (best " + v.best + "h)</span><b>" + (v.restored ? "~" + v.hours + "h" : snapshotCommitted() ? "none yet (~" + v.hours + "h if restored)" : "none") + "</b></div>" +
+    "<div><span>Services restored</span><b>" + v.restored + " / " + SERVICES.length + "</b></div>" +
     "<div><span>Failed restores</span><b>" + v.failed + "</b></div>" +
-    "<div><span>Gaps found (not scored; at most " + MAX_REACHABLE_GAPS + " of " + GAPS.length + " can appear in one run)</span><b>" + v.gapsFound + "</b></div>" +
-    "<div><span>Inject cost paid (deferred + now)</span><b>+" + (v.extraSeconds + v.paidNow) + "s</b></div>";
+    "<div><span>Gaps found (not scored)</span><b>" + v.gapsFound + " / " + MAX_REACHABLE_GAPS + "</b></div>" +
+    "<div><span>Inject cost paid</span><b>+" + (v.extraSeconds + v.paidNow) + "s</b></div>";
   document.getElementById("verdictBody").innerHTML = computeVerdicts().map(x =>
     "<tr><td>" + x.name + (x.critical ? ' <span class="pill crit">CRITICAL</span>' : "") + "</td>" +
     '<td><span class="pill v-' + x.verdict.toLowerCase() + '">' + x.verdict + "</span></td><td>" + x.reason + "</td></tr>").join("");
   renderDebrief();
+  renderCockpitChrome();
   requestAiDebrief();
-  panel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /* ==========================================================================
@@ -2368,6 +3474,8 @@ function downloadChecklist() {
    ========================================================================== */
 
 /* Honest director badge, updated again at every inject (see renderDirectorBadge). */
+const seedTag = document.getElementById("seedTag");
+if (seedTag) seedTag.textContent = "Halden Freight · seed: " + SEED;
 renderDirectorBadge();
 renderScenario();
 detectAiDebrief(); // detection only: no download, no session, before any click
@@ -2376,6 +3484,7 @@ renderGraph();
 renderSnapshots();
 renderHypothesisControls();
 renderClock();
+renderCockpitChrome();
 logEvent("SCENARIO_LOADED", "system",
   "Scenario loaded: " + SCENARIO.id + " · " + SERVICES.length + " services down · " +
   SNAPSHOTS.length + " snapshots available. Seed " + SEED + " (same seed, same run). Simulated data.",
@@ -2393,16 +3502,41 @@ document.getElementById("finishBtn").addEventListener("click", () => finishDrill
 document.getElementById("exportBtn").addEventListener("click", downloadChecklist);
 document.getElementById("aiEnableBtn").addEventListener("click", enableAiDebrief);
 document.getElementById("aiSkipBtn").addEventListener("click", skipAiDebrief);
-document.getElementById("injectStrip").addEventListener("click", e => {
+
+const handleInjectClick = e => {
   const btn = e.target.closest("[data-choice]");
   if (!btn || ENGINE.phase !== "running") return;
   resolvePendingChoice(btn.dataset.choice);
   renderGraph();
-});
+};
+document.getElementById("injectStrip").addEventListener("click", handleInjectClick);
+document.getElementById("injectTakeover").addEventListener("click", handleInjectClick);
 document.getElementById("snapshotList").addEventListener("click", e => {
   const btn = e.target.closest("[data-snap]");
   if (btn) selectSnapshot(btn.dataset.snap);
 });
+["brief", "snapshots", "injects", "log"].forEach(t => {
+  const btn = document.getElementById("tabBtn-" + t);
+  if (btn) btn.addEventListener("click", () => setRailTab(t));
+});
+const peekBtn = document.getElementById("peekBoardBtn");
+const backResBtn = document.getElementById("backToResultBtn");
+const syncPeek = () => {
+  const peeking = document.body.classList.contains("peek-board");
+  if (backResBtn) backResBtn.hidden = !peeking;
+};
+if (peekBtn) {
+  peekBtn.addEventListener("click", () => {
+    document.body.classList.add("peek-board");
+    syncPeek();
+  });
+}
+if (backResBtn) {
+  backResBtn.addEventListener("click", () => {
+    document.body.classList.remove("peek-board");
+    syncPeek();
+  });
+}
 </script>
 </body>
 </html>
