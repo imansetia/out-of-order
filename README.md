@@ -18,17 +18,29 @@ Most teams have backups. Far fewer know whether they could restore from them, in
 
 **Seeds.** Open `index.html?seed=<any text>` for a specific scenario variant: the same seed always gives the same layout (which snapshot is poisoned, which service is the false green). The seed is shown on screen and recorded in the log and the exported checklist. Only letters, digits, `-` and `_` are kept, up to 32 characters. **Play again** (on the result screen) starts a fresh random seed, so the layout cannot be memorised.
 
+## Guidance levels
+
+Pick a level in the top bar before you press Start; it is locked once the drill runs. The scenario, the rules and the scoring formula are the same at every level. Only the guidance and the time cost of a blocked restore change.
+
+| Level | Guidance | Blocked restore |
+|---|---|---|
+| **Tutorial** (default) | Names the next click and highlights the card to press | No time lost, −50 points |
+| **Guided** | Shows the current phase, never which card to press | 30 seconds lost, −50 points |
+| **Simulation** | None: the official scored run | 30 seconds lost, −50 points |
+
 ## How to play
 
 1. Set your **opening hypothesis**: which snapshot you believe is clean and how much data loss you accept. Both start **empty** — nothing is pre-selected for you. It is written to the log when you press Start and never changes the score; the debrief compares it with what happened. An empty hypothesis is logged as "no belief was chosen".
 2. Press **Start drill**. The 10:00 clock starts. Clicks before Start get a message, not a silent no-op.
-3. Click a service card to restore it (each card names the action and its cost, e.g. **Restore 45s**). A service only starts once everything it depends on is running. A blocked attempt wastes 30 seconds and names the missing dependencies.
+3. Click a service card to restore it (each card names the action and its cost, e.g. **Restore 45s**). A service only starts once everything it depends on is running. A blocked attempt wastes 30 seconds (no time in Tutorial) and names the missing dependencies.
 4. Select a backup snapshot as the restore source. Nothing restores until you do. All four cards show the same **UNVERIFIED** badge with raw evidence (unreadable blocks, unknown routines in the backup agent, checksum results) — enough to weigh the risk, not a verdict. A snapshot that fails verification costs 20 seconds and is quarantined. After the first successful restore the source is locked.
 5. A restored service is **STARTED · NOT TESTED**. Click it again to test it (5s). Only a passed smoke test makes it **BACK IN SERVICE**. One service per run is a false green: it starts fine and fails its first smoke test, with evidence in the log. Repair it (20s), then test again.
 6. Press **Finish drill** once every CRITICAL service is back in service. When that happens the message says how many services are still untested and how many points they are worth ("Shop is live. 4 services untested: up to 125 points left."). The drill also ends when the clock reaches 00:00 or when every service is tested.
 7. Read the result: score, your costliest decision, the download, the per-service verdicts and the debrief. Press **Download gap checklist (.md)** — the file is named `out-of-order-gap-checklist.md`.
 
-## Scores you can reproduce (seed `demo`)
+## Scores you can reproduce (seed `demo`, level Simulation)
+
+Select **Simulation** before you start. Guided gives the same numbers. In Tutorial, the default, the demo path scores 36 points more (834 and 766) because its blocked restore costs no time; the careful path is unchanged.
 
 The clock counts simulated time **plus real time**, so the score depends on how fast you click. Two paces are given so the numbers can be checked. "Zero pace" means clicks take no real time; "one-minute pace" spreads the same clicks over about a minute (one click every 2.7 seconds).
 
@@ -37,14 +49,14 @@ The clock counts simulated time **plus real time**, so the score depends on how 
 | **Demo path**: App Server first (blocked, 30s), try the newest snapshot (poisoned, 20s), commit the 23 December snapshot, restore all eight in order, then test them all; the Job Queue fails its first test and is repaired and retested | **798** (time 198 · backup 250 · order 100 · proven 250), 02:44 left | **730** (130 · 250 · 100 · 250), 01:48 left | 4: the snapshot reveal plus 3 behaviour injects |
 | **Careful path**: same snapshot, test each service before restoring the next one | **1000** (350 · 250 · 150 · 250), 05:01 left | **946** (296 · 250 · 150 · 250), 04:05 left | 0 |
 
-These are checked by the engine's Node test (the page script run in a fake DOM at a fixed pace), not in a browser; run it yourself with `node tests/engine.test.js` (see **Files**); a real run with the same clicks and the same real-time pace gives the same numbers because the score is computed from the event log.
+The numbers in this table are checked by the engine's Node test (the page script run in a fake DOM at a fixed pace), not in a browser; run it yourself with `node tests/engine.test.js` (see **Files**); a real run at the same level, with the same clicks and the same real-time pace, gives the same numbers because the score is computed from the event log.
 
 ## Mechanics
 
 - **Dependency graph.** Eight services with real branches. Web Frontend needs everything; App Server needs Auth Service, Database and Cache / KV. Arrows read "B depends on A". A direct dependency that is down or failed its smoke test blocks restoring the service above it until it is up/repaired and tested (building on an untested service is allowed and can trigger behaviour injects).
 - **Snapshots and integrity.** Four nightly snapshots with a date, a data-loss figure (the largest number on the card) and raw telemetry evidence (block counts, restore probe status, and backup-agent change ticket). Compare the evidence against the approved agent change ticket (`CR-4471`, 02:10 UTC) in Scenario Facts before trusting a date. The poisoned snapshot's position varies by seed.
 - **Smoke tests and the false green.** Restore only reaches *started, not tested*. A 5-second test proves a service; one service per run (Job Queue, Cache / KV, App Server or Database, by seed) fails its first test with concrete evidence and needs a 20-second repair plus a second test. Critical services only count as recovered once tested.
-- **Simulated time.** Restore costs 10–60s per service, a blocked restore 30s, a failed snapshot verification 20s, a test 5s, a repair 20s. An action that costs more than the time left is refused and logged; nothing is charged.
+- **Simulated time.** Restore costs 10–60s per service, a blocked restore 30s (0s in Tutorial), a failed snapshot verification 20s, a test 5s, a repair 20s. An action that costs more than the time left is refused and logged; nothing is charged.
 - **Injects.** Five allowed injects, each tied to a gap planted in the scenario. One is scripted: selecting the poisoned snapshot reveals the encoder. The other four are caused by **how** you restore — building on a service that is not tested yet, or restoring several services in a row without tests — never by a step every run must take, so a careful run fires none. Each is a choice: pay its cost now, or defer it at +10s to a later restore (it costs nothing if no restore follows). At most three fire per drill, plus the snapshot reveal. The banner states the behaviour that caused each one and who chose it.
 - **Scoring (0–1000), computed by the engine from the event log.** The result panel shows each component with one evidence line from that run.
 
@@ -85,7 +97,7 @@ The engine holds every rule, the clock, the log, the score and the verdicts. No 
 
 ## Screenshots
 
-Captured from a real browser (Chromium, 1280×720; the last one at 390px wide) after the fixes of the final audit. Nothing below is a mock-up.
+Captured from a real browser (Chromium, 1280×720; the last one at 390px wide) after the fixes of the final audit and before the level picker was added to the top bar. Nothing below is a mock-up.
 
 ![Start screen at 1280×720: title, clock at 10:00 and Start drill button, the optional on-device AI debrief download, the opening-hypothesis panel, and the service graph with every service out of order](docs/screenshot-01-start.png)
 
@@ -105,4 +117,4 @@ Captured from a real browser (Chromium, 1280×720; the last one at 390px wide) a
 
 ## Files
 
-`index.html` is the whole game. `tests/engine.test.js` is the engine test: run `node tests/engine.test.js` from the repository root (Node 18 or newer, no install, no network); it prints one PASS line per check and exits with code 1 if any fails. It checks the four reproducible scores, idle-0, invalidation and snapshot invariants (D1–D3), and audit regression guards (M1, M4, L1, L3, L5). `LICENSE` is MIT. `HOW-THIS-WAS-BUILT.md` says how it was made, including the use of AI coding tools.
+`index.html` is the whole game. `tests/engine.test.js` is the engine test: run `node tests/engine.test.js` from the repository root (Node 18 or newer, no install, no network); it prints one PASS line per check and exits with code 1 if any fails. It checks the four reproducible scores, idle-0, invalidation and snapshot invariants (D1–D3), audit regression guards (M1, M4, L1, L3, L5), and the time cost of a blocked restore in Tutorial and Simulation. `LICENSE` is MIT. `HOW-THIS-WAS-BUILT.md` says how it was made, including the use of AI coding tools.
