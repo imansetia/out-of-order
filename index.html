@@ -1338,7 +1338,7 @@
                   </select>
                 </label>
                 <label>Model
-                  <input id="byokModel" type="text" value="deepseek-v4.1-flash-1017" spellcheck="false" autocomplete="off">
+                  <input id="byokModel" type="text" value="@cf/qwen/qwen3.8-27b" spellcheck="false" autocomplete="off">
                 </label>
               </div>
               <label id="byokBaseWrap" hidden>Base URL
@@ -1352,7 +1352,7 @@
                 <button class="snap-btn" id="byokClearBtn" type="button">Disconnect</button>
               </div>
               <div class="byok-status" id="byokStatus">Not connected. Using scripted adversary &amp; template debrief.</div>
-              <div class="ai-note" id="byokHint">Hosted Proxy runs DeepSeek V4.1 Flash via Cloudflare Worker (no key needed). BYOK keys stay in tab <code>sessionStorage</code> only.</div>
+              <div class="ai-note" id="byokHint">Hosted Proxy (no key needed): Bivia picks injects, Qwen 3.8 27B on Cloudflare Workers AI writes the debrief. BYOK keys stay in tab <code>sessionStorage</code> only.</div>
             </div>
           </details>
 
@@ -2635,7 +2635,8 @@ function renderDirectorBadge() {
   const el = document.getElementById("directorBadge");
   if (!el) return;
   const st = ENGINE.directorStats;
-  const byokLabel = typeof BYOK !== "undefined" && BYOK.active ? byokSourceName() : null;
+  const byokLabel = typeof BYOK === "undefined" || !BYOK.active ? null
+    : BYOK.provider === "hosted" ? "Bivia by Articul8 (backup: " + BYOK.model + ")" : byokSourceName();
   const hook = typeof window !== "undefined" && typeof window.FIRE_DRILL_AI === "function";
   el.textContent = !hook ? "Inject director: scripted adversary (no AI picks injects; the AI debrief is separate)"
     : "Inject director: " + (byokLabel ? byokLabel : "AI hook connected") + " · " + st.ai + " choice(s) by AI director, " + st.scripted + " by scripted adversary" +
@@ -3715,12 +3716,12 @@ function downloadChecklist() {
 const HOSTED_PROXY_URL = "https://out-of-order-ai.imansetiahalawa.workers.dev";
 const BYOK_STORAGE_KEY = "ooo_byok_session_v1";
 const BYOK_DEFAULTS = {
-  hosted: { label: "Cloudflare Proxy · Adaption Labs", model: "deepseek-v4.1-flash-1017", baseUrl: HOSTED_PROXY_URL },
+  hosted: { label: "Cloudflare Workers AI", model: "@cf/qwen/qwen3.8-27b", baseUrl: HOSTED_PROXY_URL },
   adaption: { label: "Adaption Labs", model: "deepseek-v4.1-flash-1017", baseUrl: "https://api.prod.adaptionlabs.ai/api/v1" },
   gemini: { label: "Gemini API", model: "gemini-2.5-flash", baseUrl: "https://generativelanguage.googleapis.com/v1beta" },
   openai: { label: "OpenAI-compatible", model: "gpt-4o-mini", baseUrl: "https://api.openai.com/v1" }
 };
-const BYOK = { active: false, provider: "hosted", model: "deepseek-v4.1-flash-1017", baseUrl: HOSTED_PROXY_URL, apiKey: "" };
+const BYOK = { active: false, provider: "hosted", model: "@cf/qwen/qwen3.8-27b", baseUrl: HOSTED_PROXY_URL, apiKey: "" };
 
 function validateHttpsUrl(raw) {
   try {
@@ -3836,6 +3837,16 @@ function byokExtractJson(raw) {
 }
 
 async function byokPickInject(request) {
+  if (BYOK.provider === "hosted") {
+    try {
+      const res = await fetch(HOSTED_PROXY_URL + "/api/pick", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request)
+      });
+      if (res.ok) return await res.json();
+    } catch (err) { /* Bivia is off: the text model picks below */ }
+  }
   const prompt =
     "You are the adversary inject director for a ransomware restore-order drill.\n" +
     "Pick ONE inject from the allowed candidates based on the current state.\n" +

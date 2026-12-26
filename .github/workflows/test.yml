@@ -15,3 +15,5 @@ jobs:
           node-version: 20
       - name: Run engine tests
         run: node tests/engine.test.js
+      - name: Run worker tests
+        run: node tests/worker.test.js

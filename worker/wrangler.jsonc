@@ -3,14 +3,18 @@
   "name": "out-of-order-ai",
   "main": "src/index.js",
   "compatibility_date": "2026-12-26",
+  // Preview URLs keep serving old versions with the secrets they had. Wrangler turns them on if this is left out.
+  "preview_urls": false,
   "observability": {
     "enabled": true,
     "traces": {
       "enabled": true
     }
   },
+  "ai": {
+    "binding": "AI"
+  },
   "vars": {
-    "ADAPTION_MODEL": "deepseek-v4.1-flash-1017",
     "ALLOWED_ORIGINS": "https://imansetia.page,http://127.0.0.1:8765,http://localhost:8765"
   }
 }
