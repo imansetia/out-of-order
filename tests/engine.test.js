@@ -268,9 +268,6 @@ expectScore("careful path, one-minute pace: 946", carefulPath, pace(1), CLICKS.c
   check("M4 rejects invalid URL", a.validateHttpsUrl("not-a-url"), null);
 }
 
-console.log(failed ? failed + " check(s) FAILED" : "All checks passed.");
-process.exit(failed ? 1 : 0);
-
 /* Guidance levels: tutorial is the default and wrong clicks cost no time. */
 {
   const a = load("");
@@ -280,3 +277,6 @@ process.exit(failed ? 1 : 0);
   a.clickService("app"); // blocked: dependencies down
   check("tutorial blocked click costs no time", a.__engine.timeUsed - before, 0);
 }
+
+console.log(failed ? failed + " check(s) FAILED" : "All checks passed.");
+process.exit(failed ? 1 : 0);

@@ -135,7 +135,7 @@
     letter-spacing: 0.04em;
     flex: none;
   }
-  @media (min-width: 1160px) { .stepper { display: flex; } }
+  @media (min-width: 1460px) { .stepper { display: flex; } }
   .stepper .step {
     padding: 5px 6px;
     border: 1px solid var(--line);
@@ -301,12 +301,13 @@
     .next-strip { flex-wrap: nowrap; min-height: 38px; }
   }
   .svc-card.is-suggested { outline: 3px solid var(--amber); outline-offset: 2px; }
-  .level-picker { display:flex; gap:4px; align-items:center; }
-  .level-picker .lvl-label { font:700 10px var(--mono); letter-spacing:.08em; opacity:.75; }
-  .level-btn { font:700 11px var(--mono); padding:6px 9px; border-radius:6px; border:1px solid var(--amber); background:transparent; color:inherit; cursor:pointer; }
-  .level-btn[aria-pressed="true"] { background:var(--amber); color:#111; }
-  .level-btn:disabled { opacity:.45; cursor:not-allowed; }
-  body[data-level="simulation"] .stepper { visibility:hidden; }
+  .level-picker { display: flex; gap: 3px; align-items: center; flex: none; }
+  .level-picker .lvl-label { font: 700 10px/1 var(--mono); letter-spacing: .08em; color: var(--muted); margin-right: 2px; }
+  .level-btn { font: 700 10.5px/1 var(--mono); padding: 5px 7px; border-radius: 2px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; }
+  .level-btn:hover:not(:disabled) { border-color: var(--amber); }
+  .level-btn[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); }
+  .level-btn:disabled { opacity: .5; cursor: not-allowed; }
+  body[data-level="simulation"] .stepper { visibility: hidden; }
   .rail-panel.guide-target { outline: 3px solid var(--amber); outline-offset: 2px; }
   .rail-panel.guide-target .snap-btn:not(:disabled) { border-color: var(--amber); color: var(--amber); font-weight: 700; }
   .next-badge {
@@ -1323,15 +1324,16 @@
 
           <details class="byok-box" id="byokDetails">
             <summary>
-              <span>Connect Live AI (BYOK)</span>
+              <span>Connect Live AI</span>
               <span class="byok-pill" id="byokPill">OFF</span>
             </summary>
             <div class="byok-form">
               <div class="byok-row">
                 <label>Provider
                   <select id="byokProvider">
-                    <option value="adaption">Adaption Labs</option>
-                    <option value="gemini">Gemini API</option>
+                    <option value="hosted">Hosted Proxy</option>
+                    <option value="adaption">Adaption BYOK</option>
+                    <option value="gemini">Gemini BYOK</option>
                     <option value="openai">OpenAI-compat</option>
                   </select>
                 </label>
@@ -1342,15 +1344,15 @@
               <label id="byokBaseWrap" hidden>Base URL
                 <input id="byokBaseUrl" type="url" value="https://api.prod.adaptionlabs.ai/api/v1" spellcheck="false" autocomplete="off">
               </label>
-              <label>API Key (masked · tab session only)
+              <label id="byokKeyWrap" hidden>API Key (masked · tab session only)
                 <input id="byokKey" type="password" placeholder="Paste key (never stored in repo)" spellcheck="false" autocomplete="off">
               </label>
               <div class="byok-btns">
                 <button class="snap-btn export" id="byokConnectBtn" type="button">Connect &amp; Test</button>
-                <button class="snap-btn" id="byokClearBtn" type="button">Clear Key</button>
+                <button class="snap-btn" id="byokClearBtn" type="button">Disconnect</button>
               </div>
               <div class="byok-status" id="byokStatus">Not connected. Using scripted adversary &amp; template debrief.</div>
-              <div class="ai-note">Key stays in this tab's <code>sessionStorage</code> only and is sent directly to your chosen provider. Clears when the tab closes.</div>
+              <div class="ai-note" id="byokHint">Hosted Proxy runs DeepSeek V4.1 Flash via Cloudflare Worker (no key needed). BYOK keys stay in tab <code>sessionStorage</code> only.</div>
             </div>
           </details>
 
@@ -3709,13 +3711,15 @@ function downloadChecklist() {
    to the engine hooks: window.FIRE_DRILL_AI and window.FIRE_DRILL_DEBRIEF_AI.
    ========================================================================== */
 
+const HOSTED_PROXY_URL = "https://out-of-order-ai.imansetiahalawa.workers.dev";
 const BYOK_STORAGE_KEY = "ooo_byok_session_v1";
 const BYOK_DEFAULTS = {
+  hosted: { label: "Cloudflare Proxy · Adaption Labs", model: "deepseek-v4.1-flash-1017", baseUrl: HOSTED_PROXY_URL },
   adaption: { label: "Adaption Labs", model: "deepseek-v4.1-flash-1017", baseUrl: "https://api.prod.adaptionlabs.ai/api/v1" },
   gemini: { label: "Gemini API", model: "gemini-2.5-flash", baseUrl: "https://generativelanguage.googleapis.com/v1beta" },
   openai: { label: "OpenAI-compatible", model: "gpt-4o-mini", baseUrl: "https://api.openai.com/v1" }
 };
-const BYOK = { active: false, provider: "adaption", model: "deepseek-v4.1-flash-1017", baseUrl: BYOK_DEFAULTS.adaption.baseUrl, apiKey: "" };
+const BYOK = { active: false, provider: "hosted", model: "deepseek-v4.1-flash-1017", baseUrl: HOSTED_PROXY_URL, apiKey: "" };
 
 function validateHttpsUrl(raw) {
   try {
@@ -3751,11 +3755,11 @@ function byokLoadSession() {
     const raw = sessionStorage.getItem(BYOK_STORAGE_KEY);
     if (!raw) return;
     const cfg = JSON.parse(raw);
-    if (cfg && cfg.apiKey && (cfg.provider === "adaption" || cfg.provider === "gemini" || cfg.provider === "openai")) {
+    if (cfg && BYOK_DEFAULTS[cfg.provider] && (cfg.provider === "hosted" || cfg.apiKey)) {
       BYOK.provider = cfg.provider;
       BYOK.model = cfg.model || BYOK_DEFAULTS[cfg.provider].model;
       BYOK.baseUrl = cfg.baseUrl || BYOK_DEFAULTS[cfg.provider].baseUrl;
-      BYOK.apiKey = cfg.apiKey;
+      BYOK.apiKey = cfg.apiKey || "";
       BYOK.active = !!cfg.active;
       if (BYOK.active) byokAttachHooks();
     }
@@ -3764,6 +3768,19 @@ function byokLoadSession() {
 
 async function byokCallModel(prompt, opts = {}) {
   const { json = false, maxTokens = 450, signal = undefined } = opts;
+  if (BYOK.provider === "hosted") {
+    const res = await fetch(HOSTED_PROXY_URL + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt, json, maxTokens }),
+      signal
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && data.error.message) || ("HTTP " + res.status));
+    if (!data.text) throw new Error("Empty response from hosted proxy");
+    if (data.model) BYOK.model = data.model;
+    return String(data.text).trim();
+  }
   if (!BYOK.apiKey) throw new Error("No API key configured");
   if (BYOK.provider === "gemini") {
     const url = BYOK_DEFAULTS.gemini.baseUrl + "/models/" + encodeURIComponent(BYOK.model) + ":generateContent";
@@ -3850,12 +3867,17 @@ function renderByokUi(msg, kind) {
   const prov = document.getElementById("byokProvider");
   const model = document.getElementById("byokModel");
   const baseWrap = document.getElementById("byokBaseWrap");
+  const keyWrap = document.getElementById("byokKeyWrap");
   const baseUrl = document.getElementById("byokBaseUrl");
   const keyInput = document.getElementById("byokKey");
   if (!pill || !status) return;
   if (prov) prov.value = BYOK.provider;
-  if (model && !model.value) model.value = BYOK.model;
+  if (model) {
+    if (!model.value) model.value = BYOK.model;
+    model.disabled = BYOK.provider === "hosted";
+  }
   if (baseWrap) baseWrap.hidden = BYOK.provider !== "openai";
+  if (keyWrap) keyWrap.hidden = BYOK.provider === "hosted";
   if (baseUrl && !baseUrl.value) baseUrl.value = BYOK.baseUrl;
   if (keyInput && BYOK.active && !keyInput.value) keyInput.value = BYOK.apiKey;
   if (BYOK.active) {
@@ -3881,18 +3903,18 @@ async function byokConnect() {
   const baseEl = document.getElementById("byokBaseUrl");
   const keyEl = document.getElementById("byokKey");
   const btn = document.getElementById("byokConnectBtn");
-  const provider = provEl ? provEl.value : "adaption";
+  const provider = provEl && BYOK_DEFAULTS[provEl.value] ? provEl.value : "hosted";
   const model = (modelEl && modelEl.value.trim()) || BYOK_DEFAULTS[provider].model;
   const rawBaseUrl = provider === "openai"
     ? ((baseEl && baseEl.value.trim()) || BYOK_DEFAULTS.openai.baseUrl)
     : BYOK_DEFAULTS[provider].baseUrl;
   const baseUrl = validateHttpsUrl(rawBaseUrl);
-  const apiKey = (keyEl && keyEl.value.trim()) || "";
+  const apiKey = provider === "hosted" ? "" : ((keyEl && keyEl.value.trim()) || "");
   if (!baseUrl) {
     renderByokUi("Base URL must be a valid https:// URL.", "err");
     return;
   }
-  if (!apiKey) {
+  if (provider !== "hosted" && !apiKey) {
     renderByokUi("Paste an API key first.", "err");
     return;
   }
@@ -3931,15 +3953,20 @@ function initByok() {
   const modelEl = document.getElementById("byokModel");
   const baseEl = document.getElementById("byokBaseUrl");
   const baseWrap = document.getElementById("byokBaseWrap");
+  const keyWrap = document.getElementById("byokKeyWrap");
   const connectBtn = document.getElementById("byokConnectBtn");
   const clearBtn = document.getElementById("byokClearBtn");
   if (provEl && provEl.addEventListener) {
     provEl.addEventListener("change", () => {
-      const p = BYOK_DEFAULTS[provEl.value] ? provEl.value : "adaption";
+      const p = BYOK_DEFAULTS[provEl.value] ? provEl.value : "hosted";
       BYOK.provider = p;
-      if (modelEl) modelEl.value = BYOK_DEFAULTS[p].model;
+      if (modelEl) {
+        modelEl.value = BYOK_DEFAULTS[p].model;
+        modelEl.disabled = p === "hosted";
+      }
       if (baseEl) baseEl.value = BYOK_DEFAULTS[p].baseUrl;
       if (baseWrap) baseWrap.hidden = p !== "openai";
+      if (keyWrap) keyWrap.hidden = p === "hosted";
     });
   }
   if (connectBtn && connectBtn.addEventListener) connectBtn.addEventListener("click", byokConnect);
