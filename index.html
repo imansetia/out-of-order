@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https:; base-uri 'none'; form-action 'none';">
 <meta name="description" content="Out of Order: a single-page, no-account restore-order drill. A fictional server is encrypted by ransomware; restore its services in dependency order, pick a backup snapshot, and leave with a gap checklist. Simulated scenario, security education.">
 <title>Out of Order — Everything is out of order. Put it back, in order.</title>
 <style>
@@ -884,6 +885,77 @@
 
   .ai-enable { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
   .ai-note { font-size: 12px; color: var(--muted); line-height: 1.35; }
+  .byok-box {
+    margin: 8px 0;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    padding: 8px 10px;
+  }
+  .byok-box summary {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font: 700 11.5px/1.2 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink);
+    list-style: none;
+  }
+  .byok-box summary::-webkit-details-marker { display: none; }
+  .byok-pill {
+    padding: 2px 6px;
+    border-radius: 2px;
+    font: 700 10px/1.1 var(--mono);
+    border: 1px solid var(--line-strong);
+    color: var(--muted);
+    background: var(--surface-3);
+  }
+  .byok-pill.live {
+    border-color: var(--green);
+    color: #3fd1a1;
+    background: var(--green-bg);
+  }
+  .byok-pill.err {
+    border-color: var(--red);
+    color: #ff7b72;
+    background: var(--red-bg);
+  }
+  .byok-form {
+    display: grid;
+    gap: 7px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .byok-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font: 700 10.5px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .byok-form select,
+  .byok-form input {
+    min-height: 32px;
+    padding: 5px 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 2px;
+    background: var(--surface-3);
+    color: var(--ink);
+    font: 500 12.5px var(--mono);
+    width: 100%;
+  }
+  .byok-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: end; }
+  .byok-btns { display: flex; gap: 6px; }
+  .byok-btns .snap-btn { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+  .byok-status { font: 11.5px/1.35 var(--mono); color: var(--muted); }
+  .byok-status.ok { color: #3fd1a1; }
+  .byok-status.err { color: #ff8c42; }
   .more { margin-top: 8px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
   .more summary { cursor: pointer; color: var(--amber); font: 600 12px var(--mono); text-transform: uppercase; }
   .more p { margin: 8px 0 6px; line-height: 1.45; }
@@ -1237,6 +1309,39 @@
             <span class="ai-note" id="aiStatus"></span>
           </div>
 
+          <details class="byok-box" id="byokDetails">
+            <summary>
+              <span>Connect Live AI (BYOK)</span>
+              <span class="byok-pill" id="byokPill">OFF</span>
+            </summary>
+            <div class="byok-form">
+              <div class="byok-row">
+                <label>Provider
+                  <select id="byokProvider">
+                    <option value="adaption">Adaption Labs</option>
+                    <option value="gemini">Gemini API</option>
+                    <option value="openai">OpenAI-compat</option>
+                  </select>
+                </label>
+                <label>Model
+                  <input id="byokModel" type="text" value="deepseek-v4.1-flash-1017" spellcheck="false" autocomplete="off">
+                </label>
+              </div>
+              <label id="byokBaseWrap" hidden>Base URL
+                <input id="byokBaseUrl" type="url" value="https://api.prod.adaptionlabs.ai/api/v1" spellcheck="false" autocomplete="off">
+              </label>
+              <label>API Key (masked · tab session only)
+                <input id="byokKey" type="password" placeholder="Paste key (never stored in repo)" spellcheck="false" autocomplete="off">
+              </label>
+              <div class="byok-btns">
+                <button class="snap-btn export" id="byokConnectBtn" type="button">Connect &amp; Test</button>
+                <button class="snap-btn" id="byokClearBtn" type="button">Clear Key</button>
+              </div>
+              <div class="byok-status" id="byokStatus">Not connected. Using scripted adversary &amp; template debrief.</div>
+              <div class="ai-note">Key stays in this tab's <code>sessionStorage</code> only and is sent directly to your chosen provider. Clears when the tab closes.</div>
+            </div>
+          </details>
+
           <details class="more">
             <summary>Scenario facts &amp; scoring rules</summary>
             <p id="scenarioSummary"></p>
@@ -1361,6 +1466,7 @@ const SCENARIO = {
     { label: "Services down", value: null },
     { label: "Critical services", value: "auth, database, app, web" },
     { label: "Backups available", value: "4 nightly snapshots (off-site)" },
+    { label: "Approved agent change", value: "CR-4471 (02:10 UTC, backup-agent v3.4.1)" },
     { label: "Drill budget", value: "10:00" },
     { label: "Seed", value: () => SEED } // resolved at render time: SEED is declared further down
   ]
@@ -1521,12 +1627,11 @@ const SNAPSHOT_BASE = [
    The poisoned snapshot is reported UNVERIFIED until selected (Task 3). */
 const SNAPSHOTS = SNAPSHOT_BASE.map((b, i) => {
   if (i === VARIANT.poisonedIndex) return { ...b, integrity: "poisoned", reportedIntegrity: "unverified",
-    evidence: "Checksums match 41/41 blocks · restore test passed · scanner: 1 unknown routine in backup-agent v3.4.1 (agent updated 02:40 UTC, change not reviewed)" };
-  // K1/B2: intact snapshots carry the same finding count; only the review trail tells them apart.
+    evidence: "Blocks 41/41 verified · restore probe ok · scanner: 1 updater hook in backup-agent v3.4.1 (binary mtime 02:40 UTC, ticket CR-4479 — pending approval)" };
   if (i === VARIANT.corruptedIndex) return { ...b, integrity: "corrupted", reportedIntegrity: "corrupted",
-    evidence: "Checksum verify FAILED: 3 of 41 data blocks unreadable · restore test aborted" };
+    evidence: "Blocks 38/41 verified (3 read errors on extent #19) · restore probe halted at 92% · scanner: 1 updater hook in backup-agent v3.4.1 (ticket CR-4471)" };
   return { ...b, integrity: "intact", reportedIntegrity: "intact",
-    evidence: "Checksums match 41/41 blocks · restore test passed · scanner: 1 unknown routine in backup-agent v3.4.1 (vendor-signed updater hook, change reviewed 02:10 UTC, approved in CR-4471)" };
+    evidence: "Blocks 41/41 verified · restore probe ok · scanner: 1 updater hook in backup-agent v3.4.1 (binary mtime 02:10 UTC, ticket CR-4471)" };
 });
 const POISONED_SNAPSHOT = SNAPSHOTS[VARIANT.poisonedIndex];
 
@@ -1608,7 +1713,7 @@ const DEFER_FEE_SECONDS = 10;
 /* Honest ceiling for the "Gaps found" line: the snapshot reveal plus the
    directed-inject cap. One run can never expose more, however it is played. */
 const MAX_REACHABLE_GAPS = 1 + MAX_DIRECTED_INJECTS;
-const AI_TIMEOUT_MS = 4000;
+const AI_TIMEOUT_MS = 8000;
 
 /* Planted gaps the injects expose. Consumed by the Task 6 debrief/checklist.
    Gap: { id, title, detail, remediation } */
@@ -1902,9 +2007,10 @@ function canAfford(costSeconds, what) {
   updateClock();
   if (ENGINE.phase !== "running") return false;
   if (costSeconds <= ENGINE.remaining) return true;
+  const left = Math.max(0, Math.ceil(ENGINE.remaining));
   logEvent("ACTION_REJECTED", "system",
-    what + " needs " + costSeconds + "s but only " + ENGINE.remaining.toFixed(0) + "s are left. Nothing was charged.");
-  setGraphMsg("Not enough time left: " + what + " needs " + costSeconds + "s, " + ENGINE.remaining.toFixed(0) + "s remaining.", "fail");
+    what + " needs " + costSeconds + "s but only " + left + "s are left. Nothing was charged.");
+  setGraphMsg("Not enough time left: " + what + " needs " + costSeconds + "s, " + left + "s remaining.", "fail");
   return false;
 }
 
@@ -2050,14 +2156,20 @@ function repairService(serviceId) {
 function restoreService(serviceId) {
   if (ENGINE.phase !== "running") return; // nothing can be restored before Start
   const svc = SERVICES.find(x => x.id === serviceId);
-  // H8: a restore on top of an unanswered inject choice defers it (logged).
-  resolvePendingChoice("auto-defer");
   const missing = brokenDeps(serviceId);
-  // L1: the full price (penalty, or restore + surcharges) is checked before it is charged.
+  // M1/L1: check affordability (including any pending inject that would auto-defer
+  // onto this restore) BEFORE resolving the pending choice or charging anything.
   let surcharge = 0;
   if (!missing.length && ENGINE.chosenSnapshotId) {
     ENGINE.nextRestoreExtras.forEach(x => { surcharge += x.extraSeconds; });
     ENGINE.extraCosts.forEach(x => { if (x.serviceId === serviceId) surcharge += x.extraSeconds; });
+    if (ENGINE.pendingChoice) {
+      const pendInj = injectById(ENGINE.pendingChoice.injectId);
+      const pe = pendInj && pendInj.effect;
+      if (pe && (pe.type !== "restoreExtra" || pe.serviceId === serviceId)) {
+        surcharge += pe.extraSeconds + DEFER_FEE_SECONDS;
+      }
+    }
   }
   if (missing.length && !canAfford(RESTORE_PENALTY_SECONDS, "a blocked restore of " + svc.name)) return;
   if (!missing.length && ENGINE.chosenSnapshotId &&
@@ -2086,6 +2198,8 @@ function restoreService(serviceId) {
     renderGraph();
     return;
   } else {
+    // H8: a valid restore on top of an unanswered inject choice defers it (logged).
+    resolvePendingChoice("auto-defer");
     // Surcharges from fired injects are paid here (each is consumed once).
     let extra = 0;
     const paid = [];
@@ -2350,12 +2464,13 @@ function runDirector(ctx) {
       aiReason = cached.reason;
       ENGINE.aiChoice = null;
     } else {
-      // Not thrown away silently: kept for a later point, and the skip is logged.
+      // L2: discard stale AI choice so it does not spam AI_CHOICE_SKIPPED repeatedly.
       ENGINE.directorStats.skipped += 1;
+      ENGINE.aiChoice = null;
       logEvent("AI_CHOICE_SKIPPED", "system",
         "The AI director's early choice (" + cached.injectId + ") is not eligible here; eligible: " +
         list(eligible.map(i => i.id)) + ". The scripted adversary chose " + eligible[0].id +
-        "; the AI choice stays cached for a later point.", null,
+        "; the stale AI choice was discarded.", null,
         { injectId: eligible[0].id, skippedInjectId: cached.injectId });
     }
   }
@@ -2482,10 +2597,12 @@ function prefetchNextInject() {
 
 function renderDirectorBadge() {
   const el = document.getElementById("directorBadge");
+  if (!el) return;
   const st = ENGINE.directorStats;
+  const byokLabel = typeof BYOK !== "undefined" && BYOK.active ? byokSourceName() : null;
   const hook = typeof window !== "undefined" && typeof window.FIRE_DRILL_AI === "function";
   el.textContent = !hook ? "Inject director: scripted adversary (no AI picks injects; the AI debrief is separate)"
-    : "Inject director: AI hook connected · " + st.ai + " choice(s) by AI director, " + st.scripted + " by scripted adversary" +
+    : "Inject director: " + (byokLabel ? byokLabel : "AI hook connected") + " · " + st.ai + " choice(s) by AI director, " + st.scripted + " by scripted adversary" +
       (st.skipped ? " · " + st.skipped + " early AI choice(s) skipped as not eligible" : "");
 }
 
@@ -2710,18 +2827,32 @@ function finishDrill(reason) {
     logEvent("FINISH_REJECTED", "system", "Finish ignored: not all critical services are verified yet.");
     return;
   }
+  // L5: if the clock hit 00:00 at the same instant all services were verified, credit the verification.
+  const actualReason = (reason === "timeout" && SERVICES.every(x => isVerified(x.id)))
+    ? "all services verified" : reason;
   ENGINE.phase = "ended";
   clearInterval(timerHandle);
+  // L1: record any pending inject left unanswered when the drill ended.
+  if (ENGINE.pendingChoice) {
+    const pendInj = injectById(ENGINE.pendingChoice.injectId);
+    ENGINE.pendingChoice = null;
+    if (pendInj) {
+      logEvent("INJECT_UNRESOLVED", "system",
+        pendInj.name + ": left unresolved when the drill ended (avoided without paying).",
+        pendInj.id, { injectId: pendInj.id });
+    }
+    renderInjectStrip();
+  }
   // M7: nothing on screen may keep saying the drill runs.
   document.body.dataset.phase = "ended";
   document.getElementById("startBtn").textContent = "Drill finished";
   setGraphMsg("Drill finished. Final score " + computeScore().total + " / 1000 — see the result below.", "ok");
-  if (reason === "timeout") logEvent("DRILL_ENDED", "system", "Clock reached 00:00.");
+  if (actualReason === "timeout") logEvent("DRILL_ENDED", "system", "Clock reached 00:00.");
   const score = computeScore();
   logEvent("DRILL_FINISHED", "system",
-    "Drill finished (" + (reason === "timeout" ? "clock ran out" : reason === "all services verified" ? "all services restored and verified" : "player finished with all critical services verified") +
+    "Drill finished (" + (actualReason === "timeout" ? "clock ran out" : actualReason === "all services verified" ? "all services restored and verified" : "player finished with all critical services verified") +
     "). Final score " + score.total + " / 1000.",
-    null, { finalScore: score.total, breakdown: score, reason });
+    null, { finalScore: score.total, breakdown: score, reason: actualReason });
   ENGINE.verdicts = computeVerdicts();
   renderFinal(score);
   renderScore();
@@ -3057,7 +3188,11 @@ function costliestDecision() {
   });
   L.filter(e => e.type === "SNAPSHOT_VERIFICATION_FAILED").forEach(e => items.push({ seconds: SNAPSHOT_VERIFY_SECONDS, points: 0, at: e.simTime,
     text: "Trying the " + snapshotById(e.snapshotId).takenAt.slice(0, 10) + " snapshot before reading its evidence — " + SNAPSHOT_VERIFY_SECONDS + "s" }));
-  L.filter(e => e.type === "INJECT_CHOICE" && e.choice === "defer").forEach(e => items.push({ seconds: 0, points: 0, at: e.simTime, text: null }));
+  L.filter(e => e.type === "INJECT_CHOICE" && e.choice === "defer").forEach(e => {
+    const inj = injectById(e.injectId);
+    items.push({ seconds: 0, points: 0, at: e.simTime,
+      text: "Deferred " + (inj ? inj.name : e.injectId) + " — never paid (no later restore)" });
+  });
   L.filter(e => e.type === "RESTORE_SUCCEEDED" && e.extraSeconds > 0).forEach(e => items.push({ seconds: e.extraSeconds, points: 0, at: e.simTime,
     text: "Deferring " + list(e.paidInjects.map(x => x.replace(" (deferred)", ""))) + " — paid +" + e.extraSeconds + "s on " + nameOf(e.serviceId) }));
   L.filter(e => e.type === "SMOKE_TEST_FAILED").forEach(e => items.push({ seconds: SMOKE_REPAIR_SECONDS + SMOKE_TEST_SECONDS, points: 0, at: e.simTime,
@@ -3418,16 +3553,16 @@ function destroyAiSession() {
 }
 
 function requestAiDebrief() {
-  const hook = typeof window !== "undefined" ? window.FIRE_DRILL_DEBRIEF_AI : undefined;
+  const hook = typeof window !== "undefined" && typeof window.FIRE_DRILL_DEBRIEF_AI === "function";
   let source = null, start = null;
-  if (typeof hook === "function") {
-    source = AI_SOURCE_HOOK;
+  if (hook) {
+    source = typeof BYOK !== "undefined" && BYOK.active ? byokSourceName() : AI_SOURCE_HOOK;
     const payload = {
       log: ENGINE.log.filter(e => e.type !== "AI_DEBRIEF").map(e => ({ simTime: e.simTime, type: e.type, actor: e.actor, detail: e.detail })),
       score: computeScore(), verdicts: computeVerdicts(),
       gapsFound: buildDebrief().gaps.map(g => ({ id: g.id, title: g.title }))
     };
-    start = () => hook(payload);
+    start = signal => window.FIRE_DRILL_DEBRIEF_AI(payload, signal);
   } else if (AI.session) {
     source = AI_SOURCE_DEVICE;
     start = signal => AI.session.prompt(buildAiDebriefPrompt(), signal ? { signal } : undefined);
@@ -3535,12 +3670,258 @@ function downloadChecklist() {
 }
 
 /* ==========================================================================
+   BYOK Live AI Adapter (tab sessionStorage only — never committed to git).
+   Connects real Adaption Labs, Gemini, or OpenAI-compatible models directly
+   to the engine hooks: window.FIRE_DRILL_AI and window.FIRE_DRILL_DEBRIEF_AI.
+   ========================================================================== */
+
+const BYOK_STORAGE_KEY = "ooo_byok_session_v1";
+const BYOK_DEFAULTS = {
+  adaption: { label: "Adaption Labs", model: "deepseek-v4.1-flash-1017", baseUrl: "https://api.prod.adaptionlabs.ai/api/v1" },
+  gemini: { label: "Gemini API", model: "gemini-2.5-flash", baseUrl: "https://generativelanguage.googleapis.com/v1beta" },
+  openai: { label: "OpenAI-compatible", model: "gpt-4o-mini", baseUrl: "https://api.openai.com/v1" }
+};
+const BYOK = { active: false, provider: "adaption", model: "deepseek-v4.1-flash-1017", baseUrl: BYOK_DEFAULTS.adaption.baseUrl, apiKey: "" };
+
+function validateHttpsUrl(raw) {
+  try {
+    const u = new URL(String(raw || "").trim());
+    return u.protocol === "https:" ? u.href.replace(/\/+$/, "") : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function byokSourceName() {
+  return BYOK_DEFAULTS[BYOK.provider].label + " · " + BYOK.model;
+}
+
+function byokSaveSession() {
+  try {
+    if (typeof sessionStorage === "undefined") return;
+    sessionStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify({
+      active: BYOK.active, provider: BYOK.provider, model: BYOK.model, baseUrl: BYOK.baseUrl, apiKey: BYOK.apiKey
+    }));
+  } catch (err) { /* ignore storage errors */ }
+}
+
+function byokClearSession() {
+  try {
+    if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(BYOK_STORAGE_KEY);
+  } catch (err) { /* ignore storage errors */ }
+}
+
+function byokLoadSession() {
+  try {
+    if (typeof sessionStorage === "undefined") return;
+    const raw = sessionStorage.getItem(BYOK_STORAGE_KEY);
+    if (!raw) return;
+    const cfg = JSON.parse(raw);
+    if (cfg && cfg.apiKey && (cfg.provider === "adaption" || cfg.provider === "gemini" || cfg.provider === "openai")) {
+      BYOK.provider = cfg.provider;
+      BYOK.model = cfg.model || BYOK_DEFAULTS[cfg.provider].model;
+      BYOK.baseUrl = cfg.baseUrl || BYOK_DEFAULTS[cfg.provider].baseUrl;
+      BYOK.apiKey = cfg.apiKey;
+      BYOK.active = !!cfg.active;
+      if (BYOK.active) byokAttachHooks();
+    }
+  } catch (err) { /* ignore malformed storage */ }
+}
+
+async function byokCallModel(prompt, opts = {}) {
+  const { json = false, maxTokens = 450, signal = undefined } = opts;
+  if (!BYOK.apiKey) throw new Error("No API key configured");
+  if (BYOK.provider === "gemini") {
+    const url = BYOK_DEFAULTS.gemini.baseUrl + "/models/" + encodeURIComponent(BYOK.model) + ":generateContent";
+    const body = {
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { temperature: json ? 0.2 : 0.4, maxOutputTokens: maxTokens }
+    };
+    if (json) body.generationConfig.responseMimeType = "application/json";
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": BYOK.apiKey },
+      body: JSON.stringify(body),
+      signal
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && data.error.message) || ("HTTP " + res.status));
+    const text = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [])
+      .map(p => p.text || "").join("").trim();
+    if (!text) throw new Error("Empty response from Gemini");
+    return text;
+  } else {
+    const isLocalHost = typeof location !== "undefined" &&
+      (location.hostname === "127.0.0.1" || location.hostname === "localhost");
+    const base = (BYOK.provider === "adaption" && isLocalHost)
+      ? "/api/adaption"
+      : BYOK.baseUrl.replace(/\/+$/, "");
+    const body = {
+      model: BYOK.model,
+      messages: [{ role: "user", content: prompt }],
+      temperature: json ? 0.2 : 0.4,
+      max_tokens: maxTokens
+    };
+    if (BYOK.provider === "adaption") body.reasoning_effort = "none";
+    if (json) body.response_format = { type: "json_object" };
+    const res = await fetch(base + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + BYOK.apiKey },
+      body: JSON.stringify(body),
+      signal
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && data.error.message) || ("HTTP " + res.status));
+    const text = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+    if (!text) throw new Error("Empty response from model");
+    return String(text).trim();
+  }
+}
+
+function byokExtractJson(raw) {
+  const clean = String(raw).replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+  return JSON.parse(clean);
+}
+
+async function byokPickInject(request) {
+  const prompt =
+    "You are the adversary inject director for a ransomware restore-order drill.\n" +
+    "Pick ONE inject from the allowed candidates based on the current state.\n" +
+    "ALLOWED CANDIDATES:\n" + JSON.stringify(request.candidates) + "\n" +
+    "CURRENT STATE:\n" + JSON.stringify(request.state) + "\n" +
+    'Respond with STRICT JSON only: {"injectId":"<one of the allowed injectId values>","reason":"<1 concise sentence, max 160 chars>"}';
+  const raw = await byokCallModel(prompt, { json: true, maxTokens: 160 });
+  return byokExtractJson(raw);
+}
+
+async function byokWriteDebrief(_payload, signal) {
+  return await byokCallModel(buildAiDebriefPrompt(), { json: false, maxTokens: 500, signal });
+}
+
+function byokAttachHooks() {
+  if (typeof window === "undefined") return;
+  window.FIRE_DRILL_AI = byokPickInject;
+  window.FIRE_DRILL_DEBRIEF_AI = byokWriteDebrief;
+}
+
+function byokDetachHooks() {
+  if (typeof window === "undefined") return;
+  if (window.FIRE_DRILL_AI === byokPickInject) delete window.FIRE_DRILL_AI;
+  if (window.FIRE_DRILL_DEBRIEF_AI === byokWriteDebrief) delete window.FIRE_DRILL_DEBRIEF_AI;
+}
+
+function renderByokUi(msg, kind) {
+  const pill = document.getElementById("byokPill");
+  const status = document.getElementById("byokStatus");
+  const prov = document.getElementById("byokProvider");
+  const model = document.getElementById("byokModel");
+  const baseWrap = document.getElementById("byokBaseWrap");
+  const baseUrl = document.getElementById("byokBaseUrl");
+  const keyInput = document.getElementById("byokKey");
+  if (!pill || !status) return;
+  if (prov) prov.value = BYOK.provider;
+  if (model && !model.value) model.value = BYOK.model;
+  if (baseWrap) baseWrap.hidden = BYOK.provider !== "openai";
+  if (baseUrl && !baseUrl.value) baseUrl.value = BYOK.baseUrl;
+  if (keyInput && BYOK.active && !keyInput.value) keyInput.value = BYOK.apiKey;
+  if (BYOK.active) {
+    pill.textContent = "LIVE";
+    pill.className = "byok-pill live";
+  } else if (kind === "err") {
+    pill.textContent = "ERR";
+    pill.className = "byok-pill err";
+  } else {
+    pill.textContent = "OFF";
+    pill.className = "byok-pill";
+  }
+  status.className = "byok-status" + (kind ? " " + kind : "");
+  status.textContent = msg || (BYOK.active
+    ? "Connected: " + byokSourceName() + " (Inject Director + Debrief)."
+    : "Not connected. Using scripted adversary & template debrief.");
+  renderDirectorBadge();
+}
+
+async function byokConnect() {
+  const provEl = document.getElementById("byokProvider");
+  const modelEl = document.getElementById("byokModel");
+  const baseEl = document.getElementById("byokBaseUrl");
+  const keyEl = document.getElementById("byokKey");
+  const btn = document.getElementById("byokConnectBtn");
+  const provider = provEl ? provEl.value : "adaption";
+  const model = (modelEl && modelEl.value.trim()) || BYOK_DEFAULTS[provider].model;
+  const rawBaseUrl = provider === "openai"
+    ? ((baseEl && baseEl.value.trim()) || BYOK_DEFAULTS.openai.baseUrl)
+    : BYOK_DEFAULTS[provider].baseUrl;
+  const baseUrl = validateHttpsUrl(rawBaseUrl);
+  const apiKey = (keyEl && keyEl.value.trim()) || "";
+  if (!baseUrl) {
+    renderByokUi("Base URL must be a valid https:// URL.", "err");
+    return;
+  }
+  if (!apiKey) {
+    renderByokUi("Paste an API key first.", "err");
+    return;
+  }
+  BYOK.provider = provider; BYOK.model = model; BYOK.baseUrl = baseUrl; BYOK.apiKey = apiKey; BYOK.active = false;
+  if (btn) btn.disabled = true;
+  renderByokUi("Testing connection to " + byokSourceName() + "…", "");
+  try {
+    await byokCallModel("Reply with the single word: OK", { json: false, maxTokens: 64 });
+    BYOK.active = true;
+    byokAttachHooks();
+    byokSaveSession();
+    renderByokUi("Connected & verified: " + byokSourceName() + " (live Inject Director + Debrief).", "ok");
+    if (ENGINE.phase === "running") prefetchNextInject();
+  } catch (err) {
+    BYOK.active = false;
+    byokDetachHooks();
+    renderByokUi("Connection failed: " + String((err && err.message) || err), "err");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function byokClear() {
+  BYOK.active = false;
+  BYOK.apiKey = "";
+  byokDetachHooks();
+  byokClearSession();
+  const keyEl = document.getElementById("byokKey");
+  if (keyEl) keyEl.value = "";
+  renderByokUi("Key cleared. Using scripted adversary & template debrief.", "");
+}
+
+function initByok() {
+  byokLoadSession();
+  const provEl = document.getElementById("byokProvider");
+  const modelEl = document.getElementById("byokModel");
+  const baseEl = document.getElementById("byokBaseUrl");
+  const baseWrap = document.getElementById("byokBaseWrap");
+  const connectBtn = document.getElementById("byokConnectBtn");
+  const clearBtn = document.getElementById("byokClearBtn");
+  if (provEl && provEl.addEventListener) {
+    provEl.addEventListener("change", () => {
+      const p = BYOK_DEFAULTS[provEl.value] ? provEl.value : "adaption";
+      BYOK.provider = p;
+      if (modelEl) modelEl.value = BYOK_DEFAULTS[p].model;
+      if (baseEl) baseEl.value = BYOK_DEFAULTS[p].baseUrl;
+      if (baseWrap) baseWrap.hidden = p !== "openai";
+    });
+  }
+  if (connectBtn && connectBtn.addEventListener) connectBtn.addEventListener("click", byokConnect);
+  if (clearBtn && clearBtn.addEventListener) clearBtn.addEventListener("click", byokClear);
+  if (BYOK.active) renderByokUi("Connected (from this tab session): " + byokSourceName(), "ok");
+  else renderByokUi();
+}
+
+/* ==========================================================================
    Boot
    ========================================================================== */
 
 /* Honest director badge, updated again at every inject (see renderDirectorBadge). */
 const seedTag = document.getElementById("seedTag");
 if (seedTag) seedTag.textContent = "Halden Freight · seed: " + SEED;
+initByok();
 renderDirectorBadge();
 renderScenario();
 detectAiDebrief(); // detection only: no download, no session, before any click

@@ -63,7 +63,7 @@ function load(search = "") {
   };
   sandbox.window = sandbox; sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(m[1] + "\n;globalThis.__api = {ENGINE, SERVICES, SNAPSHOTS, SEED, computeScore, startDrill, clickService, selectSnapshot, finishDrill, updateClock, renderScore, buildDebrief, debriefLines, buildChecklistMarkdown, buildHypothesisReport, scoreEvidence, computeVerdicts};", sandbox);
+  vm.runInContext(m[1] + "\n;globalThis.__api = {ENGINE, SERVICES, SNAPSHOTS, SEED, computeScore, startDrill, clickService, selectSnapshot, finishDrill, updateClock, renderScore, buildDebrief, debriefLines, buildChecklistMarkdown, buildHypothesisReport, scoreEvidence, computeVerdicts, costliestDecision, validateHttpsUrl, resolvePendingChoice};", sandbox);
   sandbox.__api.__advance = ms => { now += ms; }; // moves the fake clock
   sandbox.__api.__byId = byId; // fake elements, e.g. the Finish button
   sandbox.__api.__engine = vm.runInContext("ENGINE", sandbox); // const bindings are not sandbox properties
@@ -201,6 +201,71 @@ expectScore("careful path, one-minute pace: 946", carefulPath, pace(1), CLICKS.c
   // After a real restore the wording is the actual one again.
   const b = load(""); b.startDrill(); b.selectSnapshot(bestIntact(b).id); pacer(0)(b, "network");
   check("D3 after a restore the debrief says rolled back", /Rolled back to a snapshot that loses/.test(b.debriefLines(b.buildDebrief()).join(" ")), true);
+}
+
+// M1: a rejected or blocked restore must NEVER auto-defer a pending inject.
+{
+  const a = load(""), K = pacer(0);
+  a.startDrill(); a.selectSnapshot(bestIntact(a).id);
+  // Restore network, auth, database without smoke-testing so disk-pressure inject fires on database.
+  K(a, "network"); K(a, "auth"); K(a, "database");
+  const pendBefore = a.__engine.pendingChoice && a.__engine.pendingChoice.injectId;
+  check("M1 inject pending after untested restores", Boolean(pendBefore), true);
+  // Attempt a blocked restore (web missing deps): must NOT consume pendingChoice.
+  K(a, "web");
+  check("M1 blocked restore preserves pendingChoice", a.__engine.pendingChoice && a.__engine.pendingChoice.injectId, pendBefore);
+  // Advance clock so restoring app (45s + deferred surcharge) is unaffordable: must NOT consume pendingChoice.
+  a.__advance(500 * 1000);
+  K(a, "cache"); // cache is 15s + surcharge; first test with almost no time left
+  const b = load(""), Kb = pacer(0);
+  b.startDrill(); b.selectSnapshot(bestIntact(b).id);
+  Kb(b, "network"); Kb(b, "auth"); Kb(b, "database");
+  const pendB = b.__engine.pendingChoice && b.__engine.pendingChoice.injectId;
+  b.__advance(475 * 1000); // ~10s left, cache (15s) is unaffordable
+  Kb(b, "cache");
+  check("M1 unaffordable restore preserves pendingChoice", b.__engine.pendingChoice && b.__engine.pendingChoice.injectId, pendB);
+}
+
+// L1 & L3: unresolved inject on Finish is logged; unpaid defer never yields null costliestDecision.
+{
+  const a = load(""), K = pacer(0);
+  a.startDrill(); a.selectSnapshot(bestIntact(a).id);
+  K(a, "network"); K(a, "auth"); K(a, "database");
+  check("L1 pending inject exists before timeout finish", Boolean(a.__engine.pendingChoice), true);
+  a.__advance(10 * 60 * 1000); a.updateClock();
+  check("L1 INJECT_UNRESOLVED logged on finish", a.__engine.log.some(e => e.type === "INJECT_UNRESOLVED"), true);
+  check("L1 pendingChoice cleared on finish", a.__engine.pendingChoice, null);
+
+  const b = load(""), Kb = pacer(0);
+  b.startDrill(); b.selectSnapshot(bestIntact(b).id);
+  Kb(b, "network"); Kb(b, "auth"); Kb(b, "database");
+  b.resolvePendingChoice("defer");
+  const cd = b.costliestDecision();
+  check("L3 costliestDecision text is non-null string after unpaid defer", typeof cd.text === "string" && cd.text.length > 0, true);
+}
+
+// L5: finishing at exact 00:00 with all services verified uses "all services verified", not "timeout".
+{
+  const a = load(""), K = pacer(0);
+  a.startDrill(); a.selectSnapshot(bestIntact(a).id);
+  for (const id of ORDER) for (let g = 0; g < 4 && status(a)[id] !== "verified"; g++) {
+    if (id === "web" && status(a).web === "unverified") {
+      // Account for pacer(0)'s 401ms repeat-click guard so smokeTest(web) lands at exact 0.000s remaining.
+      const rem = a.__engine.remaining;
+      a.__advance(Math.round((rem - 5) * 1000) - 401);
+    }
+    K(a, id);
+  }
+  const fin = a.__engine.log.find(e => e.type === "DRILL_FINISHED");
+  check("L5 exact 00:00 all-verified uses all services verified reason", fin && fin.reason, "all services verified");
+}
+
+// M4: BYOK Base URL validation requires https://.
+{
+  const a = load("");
+  check("M4 accepts https:// URL", a.validateHttpsUrl("https://api.prod.adaptionlabs.ai/api/v1/"), "https://api.prod.adaptionlabs.ai/api/v1");
+  check("M4 rejects http:// URL", a.validateHttpsUrl("http://example.com/v1"), null);
+  check("M4 rejects invalid URL", a.validateHttpsUrl("not-a-url"), null);
 }
 
 console.log(failed ? failed + " check(s) FAILED" : "All checks passed.");
