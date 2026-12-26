@@ -1305,7 +1305,7 @@
           <p class="brief-lede">Halden Freight's production server is encrypted. Host is isolated and credentials rotated. Bring 8 services back in dependency order — and prove each one works.</p>
           <ol class="beats">
             <li><b>01</b><span>Pick a clean off-site backup snapshot (newest isn't always clean).</span></li>
-            <li><b>02</b><span>Restore in dependency order — blocked attempts waste 30s.</span></li>
+            <li><b>02</b><span>Restore in dependency order — blocked attempts waste 30s (no time in Tutorial).</span></li>
             <li><b>03</b><span>Smoke-test every started service (5s) to catch false greens.</span></li>
           </ol>
 
@@ -2221,8 +2221,8 @@ function restoreService(serviceId) {
       svc.name + " cannot start: " + list(missing.map(nameOf)) + " " +
       (missing.length === 1 ? "is not up (" + (isSmokeFailed(missing[0]) ? "failed its smoke test" : "down") + "). "
         : "are not up (" + list(missing.map(d => nameOf(d) + (isSmokeFailed(d) ? " failed its smoke test" : " down"))) + "). ") +
-      penaltySeconds ? "Wasted " + penaltySeconds + "s." : "No time wasted (tutorial).",
-      null, { serviceId, missingDeps: missing.slice(), attempt });
+      (penaltySeconds ? "Wasted " + penaltySeconds + "s." : "No time wasted (tutorial)."),
+      null, { serviceId, missingDeps: missing.slice(), attempt, penaltySeconds });
     setGraphMsg(svc.name + " cannot start: " + list(missing.map(nameOf)) + " not up (" + (missing.length === 1 ? (isSmokeFailed(missing[0]) ? "failed its smoke test" : "down") : list(missing.map(d => nameOf(d) + (isSmokeFailed(d) ? " failed its smoke test" : " down")))) + "). " + (penaltySeconds ? "−" + penaltySeconds + "s wasted. " : "No time wasted (tutorial). ") + (ENGINE.chosenSnapshotId ? "Repair and verify the highlighted services first." : "First press SELECT on a backup snapshot in the right rail — cards cannot restore without one."), "fail");
   } else if (!ENGINE.chosenSnapshotId) {
     // Dependencies fine, but nothing to restore from: blocked, no time wasted.
@@ -3166,8 +3166,8 @@ const COMPONENTS = [
       const first = L.find(e => e.type === "RESTORE_FAILED");
       if (!first) return s.inputs.restored + "/" + SERVICES.length + " services restored · no order mistakes";
       return s.inputs.restored + "/" + SERVICES.length + " services restored · " + nameOf(first.serviceId) + " failed " +
-        L.filter(e => e.type === "RESTORE_FAILED" && e.serviceId === first.serviceId).length + "×: " + list(first.missingDeps.map(nameOf)) + " not up −" +
-        RESTORE_PENALTY_SECONDS + "s" + (s.inputs.failed > 1 ? " (+" + (s.inputs.failed - 1) + " more failed attempt" + (s.inputs.failed === 2 ? "" : "s") + ")" : "");
+        L.filter(e => e.type === "RESTORE_FAILED" && e.serviceId === first.serviceId).length + "×: " + list(first.missingDeps.map(nameOf)) + " not up" +
+        (first.penaltySeconds ? " −" + first.penaltySeconds + "s" : "") + (s.inputs.failed > 1 ? " (+" + (s.inputs.failed - 1) + " more failed attempt" + (s.inputs.failed === 2 ? "" : "s") + ")" : "");
     } },
   { key: "verifyPts", label: "Proven working", max: SCORE_MAX_VERIFY,
     formula: () => "250 × services with a passed smoke test / " + SERVICES.length,
@@ -3219,8 +3219,9 @@ function costliestDecision() {
   const items = [];
   Object.keys(failedBy).forEach(id => {
     const n = failedBy[id].length, missed = [...new Set(failedBy[id].flatMap(e => e.missingDeps))].map(nameOf);
-    items.push({ seconds: n * RESTORE_PENALTY_SECONDS, points: n * MISTAKE_COST, at: failedBy[id][0].simTime,
-      text: "Restoring " + nameOf(id) + " before " + list(missed) + (n > 1 ? " (" + n + "×)" : "") + " — wasted " + n * RESTORE_PENALTY_SECONDS + "s, −" + n * MISTAKE_COST + " points" });
+    const seconds = n * failedBy[id][0].penaltySeconds; // the level is fixed at Start, so every attempt costs the same
+    items.push({ seconds, points: n * MISTAKE_COST, at: failedBy[id][0].simTime,
+      text: "Restoring " + nameOf(id) + " before " + list(missed) + (n > 1 ? " (" + n + "×)" : "") + " — " + (seconds ? "wasted " + seconds + "s, " : "") + "−" + n * MISTAKE_COST + " points" });
   });
   L.filter(e => e.type === "SNAPSHOT_VERIFICATION_FAILED").forEach(e => items.push({ seconds: SNAPSHOT_VERIFY_SECONDS, points: 0, at: e.simTime,
     text: "Trying the " + snapshotById(e.snapshotId).takenAt.slice(0, 10) + " snapshot before reading its evidence — " + SNAPSHOT_VERIFY_SECONDS + "s" }));
@@ -3332,7 +3333,7 @@ function buildDebrief() {
   const slow = [];
   L.filter(e => e.type === "RESTORE_FAILED").forEach(e => {
     slow.push({ kind: "mistake", simTime: e.simTime,
-      text: nameOf(e.serviceId) + " restore failed at " + at(e) + ": it needs " + list(e.missingDeps.map(nameOf)) + ", still down. Wasted " + RESTORE_PENALTY_SECONDS + "s." });
+      text: nameOf(e.serviceId) + " restore failed at " + at(e) + ": it needs " + list(e.missingDeps.map(nameOf)) + ", still down. " + (e.penaltySeconds ? "Wasted " + e.penaltySeconds + "s." : "No time wasted (tutorial).") });
   });
   const failedCount = slow.length;
   L.filter(e => e.type === "SNAPSHOT_VERIFICATION_FAILED").forEach(e => {
@@ -3366,7 +3367,7 @@ function buildDebrief() {
   return {
     slow,
     mistakes: failedCount,
-    mistakeCost: failedCount * RESTORE_PENALTY_SECONDS,
+    mistakeCost: L.reduce((sum, e) => sum + (e.penaltySeconds || 0), 0),
     hasRejectedSnapshot: L.some(e => e.type === "SNAPSHOT_VERIFICATION_FAILED"),
     hasSurcharge: L.some(e => e.type === "RESTORE_SUCCEEDED" && e.extraSeconds > 0),
     rollback: selected || null,
@@ -3382,7 +3383,7 @@ function buildDebrief() {
 function debriefLines(d) {
   const out = [];
   out.push(d.mistakes
-    ? d.mistakes + " restore-order mistake" + (d.mistakes === 1 ? "" : "s") + " cost " + d.mistakeCost + "s in total."
+    ? d.mistakes + " restore-order mistake" + (d.mistakes === 1 ? "" : "s") + (d.mistakeCost ? " cost " + d.mistakeCost + "s in total." : ", no time wasted (tutorial).")
     : "No restore-order mistakes.");
   out.push(d.hasRejectedSnapshot ? "A snapshot was rejected after verification." : "No snapshot was rejected.");
   out.push(d.smokeFailures ? d.smokeFailures + " smoke test failed and had to be repaired." : "No smoke test failed.");

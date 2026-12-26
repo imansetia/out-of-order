@@ -278,5 +278,19 @@ expectScore("careful path, one-minute pace: 946", carefulPath, pace(1), CLICKS.c
   check("tutorial blocked click costs no time", a.__engine.timeUsed - before, 0);
 }
 
+/* A blocked restore is reported with the time it really cost, at every level. */
+for (const [level, seconds] of [["tutorial", 0], ["simulation", 30]]) {
+  const a = load("");
+  a.setLevel(level); a.startDrill(); a.clickService("app");
+  const logged = a.__engine.log.find(e => e.type === "RESTORE_FAILED").detail;
+  check(level + " blocked restore log names the service and the cost",
+    logged.startsWith("App Server cannot start: ") && logged.endsWith(seconds ? "Wasted 30s." : "No time wasted (tutorial)."), true);
+  const d = a.buildDebrief();
+  const reports = [a.costliestDecision().text, a.scoreEvidence().mistakePts, d.slow[0].text, a.debriefLines(d)[0]];
+  check(level + " reports " + (seconds ? "the 30s" : "no wasted seconds"),
+    reports.every(t => /30s/.test(t) === Boolean(seconds)), true);
+  check(level + " seconds on the costliest decision", a.costliestDecision().seconds, seconds);
+}
+
 console.log(failed ? failed + " check(s) FAILED" : "All checks passed.");
 process.exit(failed ? 1 : 0);
