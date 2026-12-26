@@ -297,8 +297,11 @@
     flex: none;
   }
   @media (min-width: 1024px) {
-    .next-strip { flex-wrap: nowrap; height: 38px; overflow: hidden; }
+    .next-strip { flex-wrap: nowrap; min-height: 38px; }
   }
+  .svc-card.is-suggested { outline: 3px solid var(--amber); outline-offset: 2px; }
+  .rail-panel.guide-target { outline: 3px solid var(--amber); outline-offset: 2px; }
+  .rail-panel.guide-target .snap-btn:not(:disabled) { border-color: var(--amber); color: var(--amber); font-weight: 700; }
   .next-badge {
     padding: 3px 8px;
     background: var(--amber);
@@ -324,10 +327,8 @@
   }
   .next-strip .graph-msg {
     margin-left: auto;
-    max-width: 44ch;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    max-width: 58ch;
+    white-space: normal;
     text-align: right;
     flex: 0 1 auto;
   }
@@ -1756,7 +1757,7 @@ function computeNextAction() {
     return { alert: false, text: "Drill finished — review decomposed score, debrief, and download gap checklist" };
   }
   if (ENGINE.phase === "idle") {
-    return { alert: false, text: "Set your opening hypothesis (optional) and press Start drill" };
+    return { alert: false, text: "Press Start drill (top right) — hypothesis is optional. Then: pick snapshot → restore cards → smoke-test each" };
   }
   if (ENGINE.pendingChoice) {
     const inj = injectById(ENGINE.pendingChoice.injectId);
@@ -1764,22 +1765,22 @@ function computeNextAction() {
     return { alert: true, text: "INJECT ACTIVE: " + inj.name + " — Pay +" + fe.extraSeconds + "s now or Defer +" + (fe.extraSeconds + DEFER_FEE_SECONDS) + "s in the right rail" };
   }
   if (!ENGINE.chosenSnapshotId) {
-    return { alert: false, text: "Inspect backup evidence in the right rail and select a clean snapshot" };
+    return { alert: false, text: "STEP 1: press SELECT on one backup snapshot in the right rail — service cards do nothing until you do" };
   }
   const failed = SERVICES.find(s => ENGINE.serviceStatus[s.id] === "smoke-failed");
   if (failed) {
-    return { alert: true, text: "Repair " + failed.name + " (" + SMOKE_REPAIR_SECONDS + "s) — failed smoke test, then re-test" };
+    return { alert: true, svc: failed.id, text: "Click the highlighted " + failed.name + " card to repair it (" + SMOKE_REPAIR_SECONDS + "s), then click again to re-test" };
   }
   const untested = SERVICES.find(s => ENGINE.serviceStatus[s.id] === "unverified" && !brokenDeps(s.id).length);
   if (untested) {
-    return { alert: false, text: "Smoke-test " + untested.name + " (" + SMOKE_TEST_SECONDS + "s) — started, not verified yet" };
+    return { alert: false, svc: untested.id, text: "Click the highlighted " + untested.name + " card to smoke-test it (" + SMOKE_TEST_SECONDS + "s)" };
   }
   const ready = SERVICES.find(s => ENGINE.serviceStatus[s.id] === "down" && !brokenDeps(s.id).length);
   if (ready) {
-    return { alert: false, text: "Restore " + ready.name + " (" + RESTORE_SECONDS[ready.id] + "s) — dependencies ready" };
+    return { alert: false, svc: ready.id, text: "Click the highlighted " + ready.name + " card to restore it (" + RESTORE_SECONDS[ready.id] + "s), then click again to test" };
   }
-  if (ENGINE.criticalVerifiedLogged) {
-    return { alert: false, text: "All critical services verified — press Finish drill or verify remaining services" };
+  if (criticalsVerifiedNow()) {
+    return { alert: false, text: "All CRITICAL services verified — Finish drill (top right) is unlocked, or verify the rest for more points" };
   }
   return { alert: false, text: "Continue restoring and smoke-testing services in dependency order" };
 }
@@ -1805,6 +1806,16 @@ function renderCockpitChrome() {
     nb.textContent = na.alert ? "ALERT ⚠" : "NEXT ▸";
     nb.classList.toggle("alert", !!na.alert);
   }
+  document.querySelectorAll("[data-svc]").forEach(card => {
+    if (card.classList) card.classList.toggle("is-suggested", !!na.svc && card.getAttribute("data-svc") === na.svc);
+  });
+  const rail = document.getElementById("railPanel");
+  if (rail && rail.classList) rail.classList.toggle("guide-target", ENGINE.phase === "running" && !ENGINE.chosenSnapshotId);
+  const finishBtn = document.getElementById("finishBtn");
+  if (finishBtn) finishBtn.title = ENGINE.phase !== "running"
+    ? "Finish unlocks during the drill, once all CRITICAL services are verified"
+    : criticalsVerifiedNow() ? "All CRITICAL services verified — finish the drill"
+    : "Locked: verify these CRITICAL services first: " + list(criticalServices().filter(id => !isVerified(id)).map(nameOf));
 }
 
 function startDrill() {
@@ -2064,7 +2075,7 @@ function restoreService(serviceId) {
         : "are not up (" + list(missing.map(d => nameOf(d) + (isSmokeFailed(d) ? " failed its smoke test" : " down"))) + "). ") +
       "Wasted " + RESTORE_PENALTY_SECONDS + "s.",
       null, { serviceId, missingDeps: missing.slice(), attempt });
-    setGraphMsg(svc.name + " cannot start: " + list(missing.map(nameOf)) + " not up (" + (missing.length === 1 ? (isSmokeFailed(missing[0]) ? "failed its smoke test" : "down") : list(missing.map(d => nameOf(d) + (isSmokeFailed(d) ? " failed its smoke test" : " down")))) + "). −" + RESTORE_PENALTY_SECONDS + "s wasted. Repair and verify the highlighted services first.", "fail");
+    setGraphMsg(svc.name + " cannot start: " + list(missing.map(nameOf)) + " not up (" + (missing.length === 1 ? (isSmokeFailed(missing[0]) ? "failed its smoke test" : "down") : list(missing.map(d => nameOf(d) + (isSmokeFailed(d) ? " failed its smoke test" : " down")))) + "). −" + RESTORE_PENALTY_SECONDS + "s wasted. " + (ENGINE.chosenSnapshotId ? "Repair and verify the highlighted services first." : "First press SELECT on a backup snapshot in the right rail — cards cannot restore without one."), "fail");
   } else if (!ENGINE.chosenSnapshotId) {
     // Dependencies fine, but nothing to restore from: blocked, no time wasted.
     ENGINE.blockedDeps = [];
@@ -2127,9 +2138,13 @@ function selectSnapshot(snapshotId) {
   const state = ENGINE.snapshots[snapshotId];
   if (state === "unusable") {
     logEvent("SNAPSHOT_NOOP", "player", snap.takenAt + " is quarantined. Pick another snapshot.", null, { snapshotId });
+    setSnapMsg(snap.takenAt + " is quarantined and cannot be used. Pick another snapshot.", "fail");
     return;
   }
-  if (snapshotId === ENGINE.chosenSnapshotId) return; // only the current source is a no-op
+  if (snapshotId === ENGINE.chosenSnapshotId) {
+    setSnapMsg(snap.takenAt + " is already your restore source. Next: click the highlighted service card on the board.", "ok");
+    return;
+  }
   // H7: once a service was restored the source is locked, for every snapshot.
   if (ENGINE.sourceLocked) {
     logEvent("SNAPSHOT_SWITCH_BLOCKED", "player",
@@ -2773,10 +2788,13 @@ function renderGraph() {
       const changed = prevCardStatus[id] !== undefined && prevCardStatus[id] !== chipKind;
       prevCardStatus[id] = chipKind;
 
+      const awaitingSnapshot = ENGINE.phase === "running" && !ENGINE.chosenSnapshotId;
       const actKind = status === "verified" ? "done"
         : status === "smoke-failed" ? "danger"
-        : (status === "unverified" || (status === "down" && !isBlocked)) ? "primary" : "";
-      const actText = isBlocked
+        : (!awaitingSnapshot && (status === "unverified" || (status === "down" && !isBlocked))) ? "primary" : "";
+      const actText = awaitingSnapshot && status === "down" && !isBlocked
+        ? "Pick snapshot first →"
+        : isBlocked
         ? (missing.length === 1 ? "Needs " + nameOf(missing[0]) : "Locked · " + missing.length + " deps")
         : cardAction(s, status);
 
@@ -2892,7 +2910,11 @@ function renderSnapshots() {
       '<span class="pill ' + pill + '">' + esc(pillText) + '</span></div>' +
       '<div class="field"><span>Data lost if you roll back to this</span><span class="loss">' + lossMarkup(s.dataLostIfUsed) + "</span></div>" +
       '<div class="field evidence"><span>Evidence</span>' + esc(s.evidence) + "</div>" +
-      '<button class="snap-btn" data-snap="' + s.id + '"' + (state === "unusable" || locked ? " disabled" : "") + '>' + buttonLabel + "</button>";
+      '<button class="snap-btn" data-snap="' + s.id + '"' + (state === "unusable" || locked ? " disabled" : "") +
+      ' title="' + (state === "unusable" ? "Quarantined: verification failed, this snapshot cannot be used"
+        : locked ? "Locked: services were already restored from the chosen snapshot, so the source cannot change"
+        : state === "selected" ? "Already your restore source"
+        : "Verify this snapshot and make it the restore source") + '">' + buttonLabel + "</button>";
     host.appendChild(card);
   });
 }
