@@ -63,7 +63,7 @@ function load(search = "") {
   };
   sandbox.window = sandbox; sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(m[1] + "\n;globalThis.__api = {ENGINE, SERVICES, SNAPSHOTS, SEED, computeScore, startDrill, clickService, selectSnapshot, finishDrill, updateClock, renderScore, buildDebrief, debriefLines, buildChecklistMarkdown, buildHypothesisReport, scoreEvidence, computeVerdicts, costliestDecision, validateHttpsUrl, resolvePendingChoice};", sandbox);
+  vm.runInContext(m[1] + "\n;globalThis.__api = {ENGINE, SERVICES, SNAPSHOTS, SEED, computeScore, startDrill, clickService, selectSnapshot, finishDrill, updateClock, renderScore, buildDebrief, debriefLines, buildChecklistMarkdown, buildHypothesisReport, scoreEvidence, computeVerdicts, costliestDecision, validateHttpsUrl, resolvePendingChoice, setLevel, getLevel: () => LEVEL};", sandbox);
   sandbox.__api.__advance = ms => { now += ms; }; // moves the fake clock
   sandbox.__api.__byId = byId; // fake elements, e.g. the Finish button
   sandbox.__api.__engine = vm.runInContext("ENGINE", sandbox); // const bindings are not sandbox properties
@@ -84,7 +84,7 @@ function pacer(ms) {
    retest any false green). */
 function demoPath(a, ms) {
   const K = pacer(ms);
-  a.startDrill(); K(a, "app");
+  a.setLevel("simulation"); a.startDrill(); K(a, "app");
   a.__advance(ms); a.selectSnapshot(a.SNAPSHOTS.find(x => x.integrity === "poisoned").id);
   a.__advance(ms); a.selectSnapshot(bestIntact(a).id);
   for (const id of ORDER) K(a, id);
@@ -93,7 +93,7 @@ function demoPath(a, ms) {
 /* README careful path: test each service before restoring the next one. */
 function carefulPath(a, ms) {
   const K = pacer(ms);
-  a.startDrill(); a.__advance(ms); a.selectSnapshot(bestIntact(a).id);
+  a.setLevel("simulation"); a.startDrill(); a.__advance(ms); a.selectSnapshot(bestIntact(a).id);
   for (const id of ORDER) for (let g = 0; g < 4 && status(a)[id] !== "verified"; g++) K(a, id);
 }
 /* Clicks per path, used to spread a path over about one minute. */
@@ -270,3 +270,13 @@ expectScore("careful path, one-minute pace: 946", carefulPath, pace(1), CLICKS.c
 
 console.log(failed ? failed + " check(s) FAILED" : "All checks passed.");
 process.exit(failed ? 1 : 0);
+
+/* Guidance levels: tutorial is the default and wrong clicks cost no time. */
+{
+  const a = load("");
+  check("default level is tutorial", a.getLevel(), "tutorial");
+  a.startDrill();
+  const before = a.__engine.timeUsed;
+  a.clickService("app"); // blocked: dependencies down
+  check("tutorial blocked click costs no time", a.__engine.timeUsed - before, 0);
+}

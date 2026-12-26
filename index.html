@@ -301,6 +301,12 @@
     .next-strip { flex-wrap: nowrap; min-height: 38px; }
   }
   .svc-card.is-suggested { outline: 3px solid var(--amber); outline-offset: 2px; }
+  .level-picker { display:flex; gap:4px; align-items:center; }
+  .level-picker .lvl-label { font:700 10px var(--mono); letter-spacing:.08em; opacity:.75; }
+  .level-btn { font:700 11px var(--mono); padding:6px 9px; border-radius:6px; border:1px solid var(--amber); background:transparent; color:inherit; cursor:pointer; }
+  .level-btn[aria-pressed="true"] { background:var(--amber); color:#111; }
+  .level-btn:disabled { opacity:.45; cursor:not-allowed; }
+  body[data-level="simulation"] .stepper { visibility:hidden; }
   .rail-panel.guide-target { outline: 3px solid var(--amber); outline-offset: 2px; }
   .rail-panel.guide-target .snap-btn:not(:disabled) { border-color: var(--amber); color: var(--amber); font-weight: 700; }
   .next-badge {
@@ -1193,7 +1199,7 @@
   .fnote { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
 </style>
 </head>
-<body data-phase="idle">
+<body data-phase="idle" data-level="tutorial">
 <div class="app-shell">
 
 <header class="topbar">
@@ -1208,6 +1214,12 @@
     </div>
   </div>
 
+  <div class="level-picker" role="group" aria-label="Guidance level">
+    <span class="lvl-label">LEVEL</span>
+    <button class="level-btn" type="button" data-level="tutorial" aria-pressed="true" title="Step-by-step guidance, wrong clicks cost no time">Tutorial</button>
+    <button class="level-btn" type="button" data-level="guided" aria-pressed="false" title="Phase signs only, no card pointed out">Guided</button>
+    <button class="level-btn" type="button" data-level="simulation" aria-pressed="false" title="No guidance at all — the official scored run">Simulation</button>
+  </div>
   <nav class="stepper" id="phaseStepper" aria-label="Drill phases">
     <span class="step active" data-step="0">1 Hypothesis</span>
     <span class="step" data-step="1">2 Snapshot</span>
@@ -1311,16 +1323,15 @@
 
           <details class="byok-box" id="byokDetails">
             <summary>
-              <span>Connect Live AI</span>
+              <span>Connect Live AI (BYOK)</span>
               <span class="byok-pill" id="byokPill">OFF</span>
             </summary>
             <div class="byok-form">
               <div class="byok-row">
                 <label>Provider
                   <select id="byokProvider">
-                    <option value="hosted">Hosted Proxy</option>
-                    <option value="adaption">Adaption BYOK</option>
-                    <option value="gemini">Gemini BYOK</option>
+                    <option value="adaption">Adaption Labs</option>
+                    <option value="gemini">Gemini API</option>
                     <option value="openai">OpenAI-compat</option>
                   </select>
                 </label>
@@ -1331,15 +1342,15 @@
               <label id="byokBaseWrap" hidden>Base URL
                 <input id="byokBaseUrl" type="url" value="https://api.prod.adaptionlabs.ai/api/v1" spellcheck="false" autocomplete="off">
               </label>
-              <label id="byokKeyWrap" hidden>API Key (masked · tab session only)
+              <label>API Key (masked · tab session only)
                 <input id="byokKey" type="password" placeholder="Paste key (never stored in repo)" spellcheck="false" autocomplete="off">
               </label>
               <div class="byok-btns">
                 <button class="snap-btn export" id="byokConnectBtn" type="button">Connect &amp; Test</button>
-                <button class="snap-btn" id="byokClearBtn" type="button">Disconnect</button>
+                <button class="snap-btn" id="byokClearBtn" type="button">Clear Key</button>
               </div>
               <div class="byok-status" id="byokStatus">Not connected. Using scripted adversary &amp; template debrief.</div>
-              <div class="ai-note" id="byokHint">Hosted Proxy runs DeepSeek V4.1 Flash via Cloudflare Worker (no key needed). BYOK keys stay in tab <code>sessionStorage</code> only.</div>
+              <div class="ai-note">Key stays in this tab's <code>sessionStorage</code> only and is sent directly to your chosen provider. Clears when the tab closes.</div>
             </div>
           </details>
 
@@ -1858,12 +1869,32 @@ function currentStepIndex() {
   return 2;
 }
 
+let LEVEL = "tutorial";
+function setLevel(level) {
+  if (ENGINE.phase !== "idle") return;
+  LEVEL = level;
+  document.body.setAttribute("data-level", level);
+  document.querySelectorAll(".level-btn").forEach(b => b.setAttribute("aria-pressed", b.getAttribute("data-level") === level ? "true" : "false"));
+  renderGraph();
+}
+document.querySelectorAll(".level-btn").forEach(b => b.addEventListener("click", () => setLevel(b.getAttribute("data-level"))));
+
 function computeNextAction() {
   if (ENGINE.phase === "ended") {
     return { alert: false, text: "Drill finished — review decomposed score, debrief, and download gap checklist" };
   }
   if (ENGINE.phase === "idle") {
     return { alert: false, text: "Press Start drill (top right) — hypothesis is optional. Then: pick snapshot → restore cards → smoke-test each" };
+  }
+  if (LEVEL === "simulation") {
+    return { alert: !!ENGINE.pendingChoice, text: ENGINE.pendingChoice ? "A decision is waiting in the right rail" : "Simulation — no guidance. Restore and verify the critical services." };
+  }
+  if (LEVEL === "guided") {
+    if (ENGINE.pendingChoice) return { alert: true, text: "Phase: decision — an inject is waiting in the right rail" };
+    if (!ENGINE.chosenSnapshotId) return { alert: false, text: "Phase: snapshot — commit a backup before restoring" };
+    if (SERVICES.some(x => ENGINE.serviceStatus[x.id] === "smoke-failed")) return { alert: true, text: "Phase: repair — a service failed its smoke test" };
+    if (criticalsVerifiedNow()) return { alert: false, text: "Phase: verify — critical services verified, Finish is unlocked" };
+    return { alert: false, text: "Phase: restore & verify — work in dependency order, smoke-test what you start" };
   }
   if (ENGINE.pendingChoice) {
     const inj = injectById(ENGINE.pendingChoice.injectId);
@@ -1909,14 +1940,14 @@ function renderCockpitChrome() {
   const nb = document.getElementById("nextBadge");
   if (nt) nt.textContent = na.text;
   if (nb) {
-    nb.textContent = na.alert ? "ALERT ⚠" : "NEXT ▸";
+    nb.textContent = LEVEL === "simulation" ? "DRILL" : LEVEL === "guided" ? "PHASE ▸" : na.alert ? "ALERT ⚠" : "NEXT ▸";
     nb.classList.toggle("alert", !!na.alert);
   }
   document.querySelectorAll("[data-svc]").forEach(card => {
-    if (card.classList) card.classList.toggle("is-suggested", !!na.svc && card.getAttribute("data-svc") === na.svc);
+    if (card.classList) card.classList.toggle("is-suggested", LEVEL === "tutorial" && !!na.svc && card.getAttribute("data-svc") === na.svc);
   });
   const rail = document.getElementById("railPanel");
-  if (rail && rail.classList) rail.classList.toggle("guide-target", ENGINE.phase === "running" && !ENGINE.chosenSnapshotId);
+  if (rail && rail.classList) rail.classList.toggle("guide-target", LEVEL === "tutorial" && ENGINE.phase === "running" && !ENGINE.chosenSnapshotId);
   const finishBtn = document.getElementById("finishBtn");
   if (finishBtn) finishBtn.title = ENGINE.phase !== "running"
     ? "Finish unlocks during the drill, once all CRITICAL services are verified"
@@ -1929,6 +1960,7 @@ function startDrill() {
   ENGINE.phase = "running";
   timerStartedAt = performance.now();
   document.getElementById("startBtn").disabled = true;
+  document.querySelectorAll(".level-btn").forEach(b => b.disabled = true);
   document.getElementById("startBtn").textContent = "Drill running";
   document.body.dataset.phase = "running";
   commitHypothesis();
@@ -2172,7 +2204,8 @@ function restoreService(serviceId) {
       }
     }
   }
-  if (missing.length && !canAfford(RESTORE_PENALTY_SECONDS, "a blocked restore of " + svc.name)) return;
+  const penaltySeconds = LEVEL === "tutorial" ? 0 : RESTORE_PENALTY_SECONDS;
+  if (missing.length && penaltySeconds && !canAfford(penaltySeconds, "a blocked restore of " + svc.name)) return;
   if (!missing.length && ENGINE.chosenSnapshotId &&
       !canAfford(RESTORE_SECONDS[serviceId] + surcharge, "the restore of " + svc.name)) return;
   const attempt = (ENGINE.attempts[serviceId] || 0) + 1;
@@ -2180,15 +2213,15 @@ function restoreService(serviceId) {
 
   if (missing.length) {
     ENGINE.failedAttempts += 1;
-    ENGINE.timeUsed += RESTORE_PENALTY_SECONDS; // dependency failure fires before any snapshot check
+    ENGINE.timeUsed += penaltySeconds; // tutorial: wrong clicks cost no time
     ENGINE.blockedDeps = missing;
     logEvent("RESTORE_FAILED", "player",
       svc.name + " cannot start: " + list(missing.map(nameOf)) + " " +
       (missing.length === 1 ? "is not up (" + (isSmokeFailed(missing[0]) ? "failed its smoke test" : "down") + "). "
         : "are not up (" + list(missing.map(d => nameOf(d) + (isSmokeFailed(d) ? " failed its smoke test" : " down"))) + "). ") +
-      "Wasted " + RESTORE_PENALTY_SECONDS + "s.",
+      penaltySeconds ? "Wasted " + penaltySeconds + "s." : "No time wasted (tutorial).",
       null, { serviceId, missingDeps: missing.slice(), attempt });
-    setGraphMsg(svc.name + " cannot start: " + list(missing.map(nameOf)) + " not up (" + (missing.length === 1 ? (isSmokeFailed(missing[0]) ? "failed its smoke test" : "down") : list(missing.map(d => nameOf(d) + (isSmokeFailed(d) ? " failed its smoke test" : " down")))) + "). −" + RESTORE_PENALTY_SECONDS + "s wasted. " + (ENGINE.chosenSnapshotId ? "Repair and verify the highlighted services first." : "First press SELECT on a backup snapshot in the right rail — cards cannot restore without one."), "fail");
+    setGraphMsg(svc.name + " cannot start: " + list(missing.map(nameOf)) + " not up (" + (missing.length === 1 ? (isSmokeFailed(missing[0]) ? "failed its smoke test" : "down") : list(missing.map(d => nameOf(d) + (isSmokeFailed(d) ? " failed its smoke test" : " down")))) + "). " + (penaltySeconds ? "−" + penaltySeconds + "s wasted. " : "No time wasted (tutorial). ") + (ENGINE.chosenSnapshotId ? "Repair and verify the highlighted services first." : "First press SELECT on a backup snapshot in the right rail — cards cannot restore without one."), "fail");
   } else if (!ENGINE.chosenSnapshotId) {
     // Dependencies fine, but nothing to restore from: blocked, no time wasted.
     ENGINE.blockedDeps = [];
@@ -2924,7 +2957,7 @@ function renderGraph() {
       const actKind = status === "verified" ? "done"
         : status === "smoke-failed" ? "danger"
         : (!awaitingSnapshot && (status === "unverified" || (status === "down" && !isBlocked))) ? "primary" : "";
-      const actText = awaitingSnapshot && status === "down" && !isBlocked
+      const actText = awaitingSnapshot && LEVEL !== "simulation" && status === "down" && !isBlocked
         ? "Pick snapshot first →"
         : isBlocked
         ? (missing.length === 1 ? "Needs " + nameOf(missing[0]) : "Locked · " + missing.length + " deps")
@@ -3676,15 +3709,13 @@ function downloadChecklist() {
    to the engine hooks: window.FIRE_DRILL_AI and window.FIRE_DRILL_DEBRIEF_AI.
    ========================================================================== */
 
-const HOSTED_PROXY_URL = "https://out-of-order-ai.imansetiahalawa.workers.dev";
 const BYOK_STORAGE_KEY = "ooo_byok_session_v1";
 const BYOK_DEFAULTS = {
-  hosted: { label: "Cloudflare Proxy · Adaption Labs", model: "deepseek-v4.1-flash-1017", baseUrl: HOSTED_PROXY_URL },
   adaption: { label: "Adaption Labs", model: "deepseek-v4.1-flash-1017", baseUrl: "https://api.prod.adaptionlabs.ai/api/v1" },
   gemini: { label: "Gemini API", model: "gemini-2.5-flash", baseUrl: "https://generativelanguage.googleapis.com/v1beta" },
   openai: { label: "OpenAI-compatible", model: "gpt-4o-mini", baseUrl: "https://api.openai.com/v1" }
 };
-const BYOK = { active: false, provider: "hosted", model: "deepseek-v4.1-flash-1017", baseUrl: HOSTED_PROXY_URL, apiKey: "" };
+const BYOK = { active: false, provider: "adaption", model: "deepseek-v4.1-flash-1017", baseUrl: BYOK_DEFAULTS.adaption.baseUrl, apiKey: "" };
 
 function validateHttpsUrl(raw) {
   try {
@@ -3720,11 +3751,11 @@ function byokLoadSession() {
     const raw = sessionStorage.getItem(BYOK_STORAGE_KEY);
     if (!raw) return;
     const cfg = JSON.parse(raw);
-    if (cfg && BYOK_DEFAULTS[cfg.provider] && (cfg.provider === "hosted" || cfg.apiKey)) {
+    if (cfg && cfg.apiKey && (cfg.provider === "adaption" || cfg.provider === "gemini" || cfg.provider === "openai")) {
       BYOK.provider = cfg.provider;
       BYOK.model = cfg.model || BYOK_DEFAULTS[cfg.provider].model;
       BYOK.baseUrl = cfg.baseUrl || BYOK_DEFAULTS[cfg.provider].baseUrl;
-      BYOK.apiKey = cfg.apiKey || "";
+      BYOK.apiKey = cfg.apiKey;
       BYOK.active = !!cfg.active;
       if (BYOK.active) byokAttachHooks();
     }
@@ -3733,19 +3764,6 @@ function byokLoadSession() {
 
 async function byokCallModel(prompt, opts = {}) {
   const { json = false, maxTokens = 450, signal = undefined } = opts;
-  if (BYOK.provider === "hosted") {
-    const res = await fetch(HOSTED_PROXY_URL + "/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, json, maxTokens }),
-      signal
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error((data.error && data.error.message) || ("HTTP " + res.status));
-    if (!data.text) throw new Error("Empty response from hosted proxy");
-    if (data.model) BYOK.model = data.model;
-    return String(data.text).trim();
-  }
   if (!BYOK.apiKey) throw new Error("No API key configured");
   if (BYOK.provider === "gemini") {
     const url = BYOK_DEFAULTS.gemini.baseUrl + "/models/" + encodeURIComponent(BYOK.model) + ":generateContent";
@@ -3832,17 +3850,12 @@ function renderByokUi(msg, kind) {
   const prov = document.getElementById("byokProvider");
   const model = document.getElementById("byokModel");
   const baseWrap = document.getElementById("byokBaseWrap");
-  const keyWrap = document.getElementById("byokKeyWrap");
   const baseUrl = document.getElementById("byokBaseUrl");
   const keyInput = document.getElementById("byokKey");
   if (!pill || !status) return;
   if (prov) prov.value = BYOK.provider;
-  if (model) {
-    if (!model.value) model.value = BYOK.model;
-    model.disabled = BYOK.provider === "hosted";
-  }
+  if (model && !model.value) model.value = BYOK.model;
   if (baseWrap) baseWrap.hidden = BYOK.provider !== "openai";
-  if (keyWrap) keyWrap.hidden = BYOK.provider === "hosted";
   if (baseUrl && !baseUrl.value) baseUrl.value = BYOK.baseUrl;
   if (keyInput && BYOK.active && !keyInput.value) keyInput.value = BYOK.apiKey;
   if (BYOK.active) {
@@ -3868,18 +3881,18 @@ async function byokConnect() {
   const baseEl = document.getElementById("byokBaseUrl");
   const keyEl = document.getElementById("byokKey");
   const btn = document.getElementById("byokConnectBtn");
-  const provider = provEl && BYOK_DEFAULTS[provEl.value] ? provEl.value : "hosted";
+  const provider = provEl ? provEl.value : "adaption";
   const model = (modelEl && modelEl.value.trim()) || BYOK_DEFAULTS[provider].model;
   const rawBaseUrl = provider === "openai"
     ? ((baseEl && baseEl.value.trim()) || BYOK_DEFAULTS.openai.baseUrl)
     : BYOK_DEFAULTS[provider].baseUrl;
   const baseUrl = validateHttpsUrl(rawBaseUrl);
-  const apiKey = provider === "hosted" ? "" : ((keyEl && keyEl.value.trim()) || "");
+  const apiKey = (keyEl && keyEl.value.trim()) || "";
   if (!baseUrl) {
     renderByokUi("Base URL must be a valid https:// URL.", "err");
     return;
   }
-  if (provider !== "hosted" && !apiKey) {
+  if (!apiKey) {
     renderByokUi("Paste an API key first.", "err");
     return;
   }
@@ -3918,20 +3931,15 @@ function initByok() {
   const modelEl = document.getElementById("byokModel");
   const baseEl = document.getElementById("byokBaseUrl");
   const baseWrap = document.getElementById("byokBaseWrap");
-  const keyWrap = document.getElementById("byokKeyWrap");
   const connectBtn = document.getElementById("byokConnectBtn");
   const clearBtn = document.getElementById("byokClearBtn");
   if (provEl && provEl.addEventListener) {
     provEl.addEventListener("change", () => {
-      const p = BYOK_DEFAULTS[provEl.value] ? provEl.value : "hosted";
+      const p = BYOK_DEFAULTS[provEl.value] ? provEl.value : "adaption";
       BYOK.provider = p;
-      if (modelEl) {
-        modelEl.value = BYOK_DEFAULTS[p].model;
-        modelEl.disabled = p === "hosted";
-      }
+      if (modelEl) modelEl.value = BYOK_DEFAULTS[p].model;
       if (baseEl) baseEl.value = BYOK_DEFAULTS[p].baseUrl;
       if (baseWrap) baseWrap.hidden = p !== "openai";
-      if (keyWrap) keyWrap.hidden = p === "hosted";
     });
   }
   if (connectBtn && connectBtn.addEventListener) connectBtn.addEventListener("click", byokConnect);
