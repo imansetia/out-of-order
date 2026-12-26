@@ -81,6 +81,7 @@ async function pickInject(body, env, cors) {
           "\nCurrent state: " + JSON.stringify(body.state),
         question: "Which inject's trigger is the player most likely to meet next?",
         choices: ids,
+        think: false, // the extra reasoning on ambiguous states takes longer than BIVIA_TIMEOUT_MS
         allow_abstain: false
       }),
       signal: AbortSignal.timeout(BIVIA_TIMEOUT_MS)
