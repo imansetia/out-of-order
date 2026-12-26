@@ -97,23 +97,23 @@ The engine holds every rule, the clock, the log, the score and the verdicts. No 
 
 ## Screenshots
 
-Captured from a real browser (Chromium, 1280×720; the last one at 390px wide) after the fixes of the final audit and before the level picker was added to the top bar. Nothing below is a mock-up.
+Captured from a real browser (Chrome; the first three at 1280×720, the last one at 390×844), seed `demo`, level Tutorial. Nothing below is a mock-up.
 
-![Start screen at 1280×720: title, clock at 10:00 and Start drill button, the optional on-device AI debrief download, the opening-hypothesis panel, and the service graph with every service out of order](docs/screenshot-01-start.png)
+![Start screen at 1280×720: the level picker with Tutorial selected, the clock at 10:00, the Start drill button, the opening-hypothesis panel, and the board and topology map with every service out of order](docs/screenshot-01-start.png)
 
-*Start screen before the drill: scenario, opening hypothesis, Start, and the board with every service out of order.*
+*Start screen before the drill: level picker, scenario, opening hypothesis, Start, and the board with every service out of order.*
 
-![Injects panel: four inject cards. The first three were already deferred by restoring before answering; the fourth, Expired auth tokens, shows its Pay +25s now and Defer +35s buttons under the title](docs/screenshot-02-inject.png)
+![Mid-drill at 06:37: five services are up but untested, and the right rail shows the Expired auth tokens inject with its Pay now +25s and Defer +35s buttons](docs/screenshot-02-inject.png)
 
-*Injects, each traced to a player decision or a planted gap. The pending one ("Expired auth tokens") shows its Pay / Defer choice; the earlier three were deferred automatically by restoring before answering, which the card says.*
+*An inject waiting for a decision. "Expired auth tokens" fired because App Server was restored on top of an untested Auth Service; the card says so and offers Pay or Defer. Two earlier injects were deferred automatically by restoring before answering.*
 
-![Result screen: final score 781 / 1000, split into time to live 181, backup choice 250, restore order 100 and proven working 250, with the costliest decision and the verdict table below](docs/screenshot-03-result.png)
+![Result screen: final score 910 / 1000, split into time to live 260, backup choice 250, restore order 150 and proven working 250, with the costliest decision and the verdict table](docs/screenshot-03-result.png)
 
-*Result screen of one real run: score 781 / 1000 with one evidence line per component, the costliest decision, and the verdict per service. This run is not one of the reproducible paths in **Scores you can reproduce**.*
+*Result of the same run: score 910 / 1000 with one evidence line per component, the costliest decision, and the verdict per service. This run is not one of the reproducible paths in **Scores you can reproduce**.*
 
-![Phone layout at 390px wide: stacked clock, Start drill and Finish drill buttons, a wrapped director badge, and the scenario text above the hypothesis panel](docs/screenshot-04-mobile.png)
+![Phone layout at 390px wide: the level picker, clock, Start drill and Finish drill buttons stacked above the next-step strip and the first service cards](docs/screenshot-04-mobile.png)
 
-*Phone layout (390px wide): the header, clock and buttons stack; the director badge wraps onto two lines.*
+*Phone layout (390px wide): the header, level picker, clock and buttons stack above the service cards.*
 
 ## Files
 
