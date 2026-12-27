@@ -65,7 +65,7 @@ async function checkRateLimit(request) {
 
 async function pickInject(body, env, cors) {
   const fail = (message, status) => jsonResponse({ error: { message } }, status, cors);
-  if (!env.BIVIA_API_KEY) return fail("Bivia is not configured", 503);
+  if (!env.BIVIA_API_KEY) return fail("The pick model is not configured", 503);
   const candidates = Array.isArray(body?.candidates) ? body.candidates : [];
   const ids = candidates.map(c => c?.injectId);
   if (ids.length < 2 || ids.length > 26 || !ids.every(id => typeof id === "string" && id)) return fail("Invalid candidates", 400);
@@ -89,16 +89,16 @@ async function pickInject(body, env, cors) {
     const raw = await res.text();
     if (!res.ok) {
       console.log(JSON.stringify({ event: "bivia_error", status: res.status, detail: raw.slice(0, 300) }));
-      return fail("Bivia is unavailable right now", 502);
+      return fail("The pick model is unavailable right now", 502);
     }
     const { value, probability } = JSON.parse(raw);
-    if (!ids.includes(value)) return fail("Bivia returned no usable choice", 502);
+    if (!ids.includes(value)) return fail("The pick model returned no usable choice", 502);
     console.log(JSON.stringify({ event: "pick_ok", value, probability }));
     const odds = typeof probability === "number" ? ` (${Math.round(probability * 100)}% likely)` : "";
-    return jsonResponse({ injectId: value, reason: `Bivia expects the player to meet this trigger next${odds}.` }, 200, cors);
+    return jsonResponse({ injectId: value, reason: `The model expects the player to meet this trigger next${odds}.` }, 200, cors);
   } catch (err) {
     console.log(JSON.stringify({ event: "bivia_exception", error: String(err?.message || err) }));
-    return fail("Bivia is unavailable right now", 502);
+    return fail("The pick model is unavailable right now", 502);
   }
 }
 
