@@ -1336,9 +1336,8 @@
                 <label>Provider
                   <select id="byokProvider">
                     <option value="hosted">Hosted Proxy</option>
-                    <option value="adaption">Adaption BYOK</option>
                     <option value="gemini">Gemini BYOK</option>
-                    <option value="openai">OpenAI-compat</option>
+                    <option value="openai">OpenAI / Compat</option>
                   </select>
                 </label>
                 <label>Model
@@ -1346,7 +1345,7 @@
                 </label>
               </div>
               <label id="byokBaseWrap" hidden>Base URL
-                <input id="byokBaseUrl" type="url" value="https://api.prod.adaptionlabs.ai/api/v1" spellcheck="false" autocomplete="off">
+                <input id="byokBaseUrl" type="url" value="https://api.openai.com/v1" spellcheck="false" autocomplete="off">
               </label>
               <label id="byokKeyWrap" hidden>API Key (masked · tab session only)
                 <input id="byokKey" type="password" placeholder="Paste key (never stored in repo)" spellcheck="false" autocomplete="off">
@@ -3713,7 +3712,7 @@ function downloadChecklist() {
 
 /* ==========================================================================
    BYOK Live AI Adapter (tab sessionStorage only — never committed to git).
-   Connects real Adaption Labs, Gemini, or OpenAI-compatible models directly
+   Connects Hosted Proxy, Gemini, or OpenAI / OpenAI-compatible models directly
    to the engine hooks: window.FIRE_DRILL_AI and window.FIRE_DRILL_DEBRIEF_AI.
    ========================================================================== */
 
@@ -3721,7 +3720,6 @@ const HOSTED_PROXY_URL = "https://out-of-order-ai.imansetiahalawa.workers.dev";
 const BYOK_STORAGE_KEY = "ooo_byok_session_v1";
 const BYOK_DEFAULTS = {
   hosted: { label: "Live AI", model: "hosted", baseUrl: HOSTED_PROXY_URL },
-  adaption: { label: "Adaption Labs", model: "deepseek-v4.1-flash-1017", baseUrl: "https://api.prod.adaptionlabs.ai/api/v1" },
   gemini: { label: "Gemini API", model: "gemini-2.5-flash", baseUrl: "https://generativelanguage.googleapis.com/v1beta" },
   openai: { label: "OpenAI-compatible", model: "gpt-4o-mini", baseUrl: "https://api.openai.com/v1" }
 };
@@ -3807,18 +3805,13 @@ async function byokCallModel(prompt, opts = {}) {
     if (!text) throw new Error("Empty response from Gemini");
     return text;
   } else {
-    const isLocalHost = typeof location !== "undefined" &&
-      (location.hostname === "127.0.0.1" || location.hostname === "localhost");
-    const base = (BYOK.provider === "adaption" && isLocalHost)
-      ? "/api/adaption"
-      : BYOK.baseUrl.replace(/\/+$/, "");
+    const base = BYOK.baseUrl.replace(/\/+$/, "");
     const body = {
       model: BYOK.model,
       messages: [{ role: "user", content: prompt }],
       temperature: json ? 0.2 : 0.4,
       max_tokens: maxTokens
     };
-    if (BYOK.provider === "adaption") body.reasoning_effort = "none";
     if (json) body.response_format = { type: "json_object" };
     const res = await fetch(base + "/chat/completions", {
       method: "POST",
