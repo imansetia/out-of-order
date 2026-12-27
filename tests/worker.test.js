@@ -3,7 +3,7 @@
 "use strict";
 const fs = require("fs"), path = require("path");
 const src = fs.readFileSync(path.join(__dirname, "..", "worker", "src", "index.js"), "utf8");
-const KEY = "test-key", ORIGIN = "https://imansetia.page";
+const KEY = "test-key", ORIGIN = "https://out-of-order.botchan.tech";
 const BODY = { candidates: [{ injectId: "a", trigger: "A" }, { injectId: "b", trigger: "B" }], state: {} };
 globalThis.caches = { default: { match: async () => undefined, put: async () => {} } };
 

@@ -3,7 +3,7 @@
  *
  * POST /api/chat writes text with a model on Workers AI (AI binding, no key).
  * POST /api/pick lets Bivia (Articul8) choose an inject; its key is the
- * Worker secret BIVIA_API_KEY. Restricts browser origins to imansetia.page
+ * Worker secret BIVIA_API_KEY. Restricts browser origins to out-of-order.botchan.tech
  * (plus local dev), locks the model ID, caps token/body sizes, and applies
  * per-IP edge rate limiting via the Workers Cache API.
  */
@@ -17,14 +17,14 @@ const RATE_LIMIT_WINDOW_SEC = 600; // 10 minutes
 const RATE_LIMIT_MAX_REQ = 24;
 
 function parseAllowedOrigins(env) {
-  return String(env.ALLOWED_ORIGINS || "https://imansetia.page")
+  return String(env.ALLOWED_ORIGINS || "https://out-of-order.botchan.tech")
     .split(",")
     .map(s => s.trim())
     .filter(Boolean);
 }
 
 function corsHeaders(origin, allowedOrigins) {
-  const allowed = origin && allowedOrigins.includes(origin) ? origin : allowedOrigins[0] || "https://imansetia.page";
+  const allowed = origin && allowedOrigins.includes(origin) ? origin : allowedOrigins[0] || "https://out-of-order.botchan.tech";
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
