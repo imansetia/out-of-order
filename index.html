@@ -285,7 +285,7 @@
   /* Hidden legacy scorebar comps container (kept for engine DOM sync) */
   .sr-score-sync { display: none; }
 
-  /* ---------- NEXT-ACTION IMPERATIVE STRIP (fixed 38px on desktop, zero layout shift) ---------- */
+  /* ---------- NEXT-ACTION IMPERATIVE STRIP (desktop reserves four message lines, so the board never shifts) ---------- */
   .next-strip {
     display: flex;
     flex-wrap: wrap;
@@ -298,7 +298,7 @@
     flex: none;
   }
   @media (min-width: 1024px) {
-    .next-strip { flex-wrap: nowrap; min-height: 38px; }
+    .next-strip { flex-wrap: nowrap; min-height: 79px; }
   }
   .svc-card.is-suggested { outline: 3px solid var(--amber); outline-offset: 2px; }
   .level-picker { display: flex; gap: 3px; align-items: center; flex: none; }
@@ -339,6 +339,10 @@
     white-space: normal;
     text-align: right;
     flex: 0 1 auto;
+  }
+  @media (min-width: 1024px) {
+    .next-text { white-space: normal; flex-basis: 0; }
+    .next-strip .graph-msg { max-width: min(96ch, 60%); }
   }
   .rail-body .graph-msg {
     white-space: normal;
